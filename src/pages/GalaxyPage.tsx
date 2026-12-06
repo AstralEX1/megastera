@@ -105,8 +105,6 @@ export function GalaxyPage() {
         )}
       </header>
 
-      <GalaxyMap systems={systems} selected={current} onSelect={setSelected} />
-
       {owned ? (
         <StarSystemView
           owned={owned}
@@ -118,6 +116,7 @@ export function GalaxyPage() {
           onNext={onNext}
           onPlace={onPlace}
           onRemove={onRemove}
+          minimap={<GalaxyMap systems={systems} selected={current} onSelect={setSelected} className="h-20" />}
         />
       ) : null}
 

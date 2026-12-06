@@ -64,7 +64,7 @@ export function StarForge({
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size slot row
                 key={slot}
-                className={`grid h-8 w-8 place-items-center rounded-full border ${planet ? 'border-[var(--accent)]/60' : 'border-dashed border-[var(--border-strong)]'}`}
+                className={`grid h-8 w-8 place-items-center rounded-full ${planet ? '' : 'border border-dashed border-[var(--border-strong)]'}`}
               >
                 {planet && <PlanetSprite planet={planet} className="h-8 w-8" />}
               </span>

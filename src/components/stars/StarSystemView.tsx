@@ -61,9 +61,11 @@ type Props = {
   onNext: () => void;
   onPlace: (planetId: string, orbitIndex: number) => string | null;
   onRemove: (planetId: string) => void;
+  /** Galaxy minimap, docked in the map corner instead of a strip of its own. */
+  minimap?: ReactNode;
 };
 
-export function StarSystemView({ owned, free, now, index, count, onPrev, onNext, onPlace, onRemove }: Props) {
+export function StarSystemView({ owned, free, now, index, count, onPrev, onNext, onPlace, onRemove, minimap }: Props) {
   const { star, system } = owned;
   const zones = STAR_ORBIT_ZONES[star.starClass];
   const [armedId, setArmedId] = useState<string | null>(null);
@@ -85,6 +87,15 @@ export function StarSystemView({ owned, free, now, index, count, onPrev, onNext,
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [count, onPrev, onNext]);
+
+  useEffect(() => {
+    if (!armedId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setArmedId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [armedId]);
 
   const place = (planetId: string, orbitIndex: number) => {
     const message = onPlace(planetId, orbitIndex);
@@ -109,12 +120,26 @@ export function StarSystemView({ owned, free, now, index, count, onPrev, onNext,
 
   return (
     <section className="card overflow-hidden" aria-label="Star system">
-      <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--border)] px-4 py-3">
         <h2 className={`${SERIF} flex items-center gap-2 text-2xl text-[var(--text-primary)]`}>
           <Star className="h-5 w-5" style={{ color: CLASS_COLOR[star.starClass] }} aria-hidden="true" />
           {CLASS_LABEL[star.starClass]}
-          <DiamondGem className="h-4 w-4" style={{ color: RARITY_COLOR[star.rarity] }} aria-label={star.rarity} role="img" />
         </h2>
+        {/* Star facts live with the Star's name, so the side panel is only about the selected Planet. */}
+        <div className="order-last flex w-full flex-wrap items-center gap-x-5 gap-y-1 md:order-none md:mr-auto md:w-auto">
+          <Stat icon={DiamondGem} label="Rarity" color={RARITY_COLOR[star.rarity]}>
+            {star.rarity}
+          </Stat>
+          <Stat icon={Anchor} label="Mass">
+            {star.mass}
+          </Stat>
+          <Stat icon={Sparkles} label="Affinity">
+            {typeLabel(star.affinityType)}
+          </Stat>
+          <Stat icon={Zap} label="Core output per day">
+            <strong>{formatMinerals(star.coreMineralsPerDayMicros)}</strong>/d
+          </Stat>
+        </div>
         <div className="flex items-center gap-1.5">
           <Button variant="secondary" size="sm" className="!px-2" onClick={onPrev} disabled={count <= 1} aria-label="Previous system">
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -133,12 +158,14 @@ export function StarSystemView({ owned, free, now, index, count, onPrev, onNext,
         </div>
       </header>
 
-      <div className="relative grid xl:grid-cols-[200px_minmax(0,1fr)_320px]">
-        <SpaceBackdrop seed={star.seed} glow={CLASS_COLOR[star.starClass]} />
+      <div className="relative isolate grid xl:grid-cols-[200px_minmax(0,1fr)_320px]">
+        {/* -z-10: below xl the map column is order-first, which would otherwise paint it under the backdrop. */}
+        <SpaceBackdrop seed={star.seed} glow={CLASS_COLOR[star.starClass]} className="-z-10" />
 
         <OrbitList owned={owned} now={now} selectedId={selected?.planet.id ?? null} onPick={pick} />
 
-        <div className="relative order-first p-4 xl:order-none">
+        <div className="relative order-first flex flex-col p-4 xl:order-none">
+          {minimap && <div className="absolute right-3 top-3 z-10 w-36">{minimap}</div>}
           {/* The square plane is tilted; the box keeps only its foreshortened height. */}
           <div className="relative mx-auto aspect-[10/7] w-full max-w-[640px] [perspective:1300px]">
             <div
@@ -174,6 +201,8 @@ export function StarSystemView({ owned, free, now, index, count, onPrev, onNext,
                         strokeWidth={lit ? 0.7 : 0.22}
                         strokeOpacity={lit ? 1 : armed && full ? 0.12 : 0.4}
                         strokeDasharray={full || lit ? undefined : '0.8 0.8'}
+                        // While a Planet is held, open orbits breathe so the valid targets read at a glance.
+                        className={armed && !full && !lit ? 'orbit-pulse' : undefined}
                         style={{ transition: 'stroke-opacity 150ms ease, stroke-width 150ms ease' }}
                       />
                       <circle
@@ -264,8 +293,8 @@ export function StarSystemView({ owned, free, now, index, count, onPrev, onNext,
             </div>
           </div>
 
-          <div className="relative mt-2 flex items-start gap-3">
-            <p className="flex items-center gap-1 pt-3 text-xs text-[var(--text-secondary)]" title="Free planets">
+          <div className="relative mt-auto flex items-center gap-3 rounded-full border border-[#7cc7ff]/15 bg-[#04050d]/70 px-3 py-1 backdrop-blur-sm">
+            <p className="flex items-center gap-1 text-xs text-[var(--text-secondary)]" title="Free planets">
               <PlanetsIcon className="h-4 w-4" />
               <span className="sr-only">Free planets: </span>
               {free.length}
@@ -286,13 +315,10 @@ export function StarSystemView({ owned, free, now, index, count, onPrev, onNext,
                         event.dataTransfer.setData('text/plain', planet.id);
                         event.dataTransfer.effectAllowed = 'move';
                       }}
-                      className={`grid h-12 w-12 place-items-center rounded-lg border transition-[border-color,background-color,transform] duration-150 ease-out active:scale-[0.94] ${
-                        armedId === planet.id
-                          ? 'border-[#7cc7ff] bg-[#7cc7ff]/10'
-                          : 'border-transparent hover:border-[var(--border-strong)] hover:bg-white/5'
-                      }`}
+                      className="relative grid h-12 w-12 place-items-center transition-transform duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.94]"
                     >
-                      <PlanetSprite planet={planet} animate={armedId === planet.id} className="h-8 w-8" />
+                      <PlanetSprite planet={planet} animate={armedId === planet.id} className="h-9 w-9" />
+                      {armedId === planet.id && <span aria-hidden="true" className="star-select-ring" />}
                     </button>
                   </li>
                 ))}
@@ -302,21 +328,6 @@ export function StarSystemView({ owned, free, now, index, count, onPrev, onNext,
         </div>
 
         <aside className="relative space-y-4 border-t border-[var(--border)] bg-[#06070d]/55 p-4 backdrop-blur-sm xl:border-l xl:border-t-0">
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-            <Stat icon={DiamondGem} label="Rarity" color={RARITY_COLOR[star.rarity]}>
-              {star.rarity}
-            </Stat>
-            <Stat icon={Anchor} label="Mass">
-              {star.mass}
-            </Stat>
-            <Stat icon={Sparkles} label="Affinity">
-              {typeLabel(star.affinityType)}
-            </Stat>
-            <Stat icon={Zap} label="Core output per day">
-              <strong>{formatMinerals(star.coreMineralsPerDayMicros)}</strong>/d
-            </Stat>
-          </div>
-
           {armed ? (
             <PlacingPanel owned={owned} armed={armed} hoverOrbit={hoverOrbit} onHover={setHoverOrbit} onPlace={place} />
           ) : selected ? (
@@ -440,21 +451,14 @@ function AtlasEntry({
   const entry = owned.placements.findIndex((item) => item.planet.id === planet.id) + 1;
   return (
     <div key={planet.id} className="star-pop space-y-3">
-      <div
-        className="relative mx-auto h-40 w-40 rounded-full"
-        style={{
-          background: `radial-gradient(circle, ${HOLO}24, transparent 62%)`,
-          boxShadow: `0 0 0 1px ${HOLO}59, 0 0 30px ${HOLO}26, 0 0 0 12px transparent, 0 0 0 13px ${HOLO}1f`,
-        }}
-      >
-        <div className="absolute inset-[22%]">
-          <PlanetSprite planet={planet} animate className="w-full" />
-        </div>
+      {/* No plate behind the Planet: it floats over a faint projector ellipse, like the orbit map. */}
+      <div className="relative mx-auto w-36 pb-4">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full"
-          style={{ background: `repeating-linear-gradient(transparent 0 2px, ${HOLO}14 2px 3px)` }}
+          className="pointer-events-none absolute inset-x-[8%] bottom-0 h-5 rounded-[50%]"
+          style={{ background: `radial-gradient(ellipse, ${HOLO}33, transparent 70%)`, boxShadow: `inset 0 0 0 1px ${HOLO}26` }}
         />
+        <PlanetSprite planet={planet} animate className="relative w-full" />
       </div>
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: HOLO }}>

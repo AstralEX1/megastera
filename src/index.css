@@ -224,6 +224,15 @@
   pointer-events: none;
   animation: star-orbit 10s linear infinite;
 }
+/* Open orbits while a Planet is held: valid drop targets. */
+.orbit-pulse {
+  animation: orbit-pulse 1.6s ease-in-out infinite;
+}
+@keyframes orbit-pulse {
+  50% {
+    stroke-opacity: 0.85;
+  }
+}
 .star-pop {
   transition:
     opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -241,6 +250,9 @@
   .star-orbit-counter,
   .star-select-ring {
     animation-play-state: paused;
+  }
+  .orbit-pulse {
+    animation: none;
   }
   .star-pop {
     transform: none;

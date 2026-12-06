@@ -8,15 +8,17 @@ export function GalaxyMap({
   systems,
   selected,
   onSelect,
+  className = 'h-40',
 }: {
   systems: readonly OwnedSystem[];
   selected: number;
   onSelect: (index: number) => void;
+  className?: string;
 }) {
   return (
-    <section className="card relative h-40 overflow-hidden" aria-label="Galaxy map">
+    <section className={`card relative overflow-hidden ${className}`} aria-label="Galaxy map">
       <SpaceBackdrop seed="0x6a1a7" />
-      <p className="absolute left-4 top-3 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+      <p className="absolute left-2 top-1.5 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
         <Star className="h-4 w-4" aria-hidden="true" />
         <span className="sr-only">Galaxy map, {systems.length} stars</span>
         <span aria-hidden="true">{systems.length}</span>
