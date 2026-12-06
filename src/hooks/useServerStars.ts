@@ -2,11 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Address } from 'viem';
 import { useSignMessage } from 'wagmi';
 import { BACKEND_API_BASE_URL } from '@/lib/backendApi';
-import { fetchGalaxyMap, fetchWalletStars, requestPlanetOrbit, requestStarFuse } from '@/lib/starApi';
+import {
+  fetchGalaxyMap,
+  fetchWalletStars,
+  requestPlanetOrbit,
+  requestStarFuse,
+} from '@/lib/starApi';
 import { withSiwe } from '@/lib/withSiwe';
 
 const MAP_KEY = ['megastera-backend', BACKEND_API_BASE_URL, 'galaxy-map'] as const;
-const starsKey = (address: Address | undefined) => ['megastera-backend', BACKEND_API_BASE_URL, 'stars', address] as const;
+const starsKey = (address: Address | undefined) =>
+  ['megastera-backend', BACKEND_API_BASE_URL, 'stars', address] as const;
 
 /**
  * Server-side stars for a wallet. `map` is null while the server has stars off (404),
@@ -51,10 +57,13 @@ export function useServerStars(address: Address | undefined) {
   });
 
   return {
-    /** null: stars are off on the server, or the map has not loaded. */
+    /** null: stars are off on the server (404), or the map has not loaded / failed (see `error`). */
     map: map.data ?? null,
     stars: enabled ? stars.data : undefined,
     loading: map.isLoading || (enabled && stars.isLoading),
+    /** A failed read: the page must show it, never fall back to local state for a real wallet. */
+    error: map.error ?? (enabled ? stars.error : null),
+    retry: () => (map.error ? map.refetch() : stars.refetch()),
     fuse,
     orbit,
   };

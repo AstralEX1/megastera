@@ -73,7 +73,11 @@ export function PlanetSprite({
   // The 128px frame leaves room for satellites; zoom so the disk (plus cloud rim) fills the box.
   const zoom = GENERATOR_CONFIG.outputSize / (descriptor.traits.diameter + 6);
   return (
-    <span role="img" aria-label={planet.name} className={`relative block aspect-square ${className}`}>
+    <span
+      role="img"
+      aria-label={planet.name}
+      className={`relative block aspect-square ${className}`}
+    >
       <canvas
         ref={canvasRef}
         className="pointer-events-none absolute inset-0 h-full w-full"

@@ -22,7 +22,8 @@ export function GalaxyMap({
   slots?: readonly GalaxySlot[] | null;
 }) {
   const own = new Set(systems.map(({ star }) => star.seed.toLowerCase()));
-  const slotOf = (seed: string) => slots?.find((slot) => slot.star?.seed.toLowerCase() === seed.toLowerCase());
+  const slotOf = (seed: string) =>
+    slots?.find((slot) => slot.star?.seed.toLowerCase() === seed.toLowerCase());
   const place = (x: number, y: number) => ({ left: `${6 + x * 88}%`, top: `${28 + y * 62}%` });
   return (
     <section className={`card relative overflow-hidden ${className}`} aria-label="Galaxy map">
@@ -38,7 +39,10 @@ export function GalaxyMap({
             key={slot.slotIndex}
             aria-hidden="true"
             className="absolute block h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-40"
-            style={{ ...place(slot.x, slot.y), background: CLASS_COLOR[slot.star.starClass as keyof typeof CLASS_COLOR] ?? '#fff' }}
+            style={{
+              ...place(slot.x, slot.y),
+              background: CLASS_COLOR[slot.star.starClass as keyof typeof CLASS_COLOR] ?? '#fff',
+            }}
           />
         ) : null,
       )}

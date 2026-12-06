@@ -1,12 +1,14 @@
 import '@fontsource/instrument-serif/latin-400.css';
 import '@fontsource/instrument-serif/latin-400-italic.css';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAccount } from 'wagmi';
+import { Button } from '@/components/common/Button';
 import { GalaxyMap } from '@/components/stars/GalaxyMap';
 import { StarForge } from '@/components/stars/StarForge';
 import { StarSystemView } from '@/components/stars/StarSystemView';
 import { useBackendPlanets } from '@/hooks/useBackendPlanets';
 import { useServerStars } from '@/hooks/useServerStars';
+import { useWalletMining } from '@/hooks/useWalletMining';
 import {
   DEMO_PLANETS,
   demoStarState,
@@ -20,26 +22,41 @@ import {
 } from '@/lib/starSystems';
 
 const EMPTY_STATE: StarState = { stars: [], placements: [] };
+const DEMO_OWNER = 'demo';
 
-/** Demo and stars-off fallback: star state kept in this browser only. */
-function useStarState(owner: string, demo: boolean) {
-  const init = () => ({
-    owner,
-    state: loadStarState(owner) ?? (demo ? demoStarState() : EMPTY_STATE),
-  });
-  const [entry, setEntry] = useState(init);
-  if (entry.owner !== owner) setEntry(init());
-  useEffect(() => saveStarState(entry.owner, entry.state), [entry]);
-  const update = useCallback(
-    (change: (state: StarState) => StarState) =>
-      setEntry((current) => ({ ...current, state: change(current.state) })),
-    [],
+/** Demo mode only (no wallet): star state kept in this browser. A real wallet never uses it. */
+function useDemoStarState() {
+  const [state, setState] = useState(() => loadStarState(DEMO_OWNER) ?? demoStarState());
+  useEffect(() => saveStarState(DEMO_OWNER, state), [state]);
+  return [state, setState] as const;
+}
+
+function LoadError({
+  what,
+  error,
+  onRetry,
+}: {
+  what: string;
+  error: unknown;
+  onRetry: () => void;
+}) {
+  return (
+    <div role="alert" className="card-pad space-y-3">
+      <p className="text-sm text-[var(--danger)]">Couldn't load your {what}.</p>
+      <p className="text-xs text-[var(--text-secondary)]">
+        {error instanceof Error ? error.message : 'The server did not answer.'} Nothing was changed.
+      </p>
+      <Button variant="secondary" size="sm" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
   );
-  return [entry.state, update] as const;
 }
 
 export function GalaxyPage() {
   const { address } = useAccount();
+  // Demo means no wallet. A connected wallet only ever sees its own server data, or an error.
+  const demo = !address;
   const planetsQuery = useBackendPlanets(address);
   const walletPlanets = useMemo(
     () =>
@@ -48,18 +65,25 @@ export function GalaxyPage() {
       ),
     [planetsQuery.data],
   );
-  const demo = walletPlanets.length === 0;
   const planets = demo ? DEMO_PLANETS : walletPlanets;
-  const [localState, update] = useStarState(demo || !address ? 'demo' : address, demo);
-  // Real wallet + stars on at the server: the server is the source of truth, localStorage is not used.
-  const server = useServerStars(demo ? undefined : address);
-  const serverStars = server.map ? server.stars : undefined;
+  const [demoState, update] = useDemoStarState();
+  const server = useServerStars(address);
+  const serverStars = !demo && server.map ? (server.stars ?? []) : undefined;
   const state = useMemo(
-    () => (serverStars ? serverStarState(serverStars) : localState),
-    [serverStars, localState],
+    () => (demo ? demoState : serverStars ? serverStarState(serverStars) : EMPTY_STATE),
+    [demo, demoState, serverStars],
   );
   const { systems, free } = useMemo(() => resolveSystems(planets, state), [planets, state]);
+  const mining = useWalletMining(address);
+  const unfusable = useMemo(
+    () =>
+      new Set(
+        (mining.data?.planets ?? []).filter((p) => p.upgradeLevel > 0).map((p) => p.planetId),
+      ),
+    [mining.data],
+  );
   const serverError = (server.fuse.error ?? server.orbit.error)?.message;
+  const pending = Boolean(server.fuse.isPending || server.orbit.isPending);
   const [selected, setSelected] = useState(0);
   const current = Math.min(selected, Math.max(0, systems.length - 1));
   const owned = systems[current];
@@ -82,6 +106,7 @@ export function GalaxyPage() {
 
   const onPlace = (planetId: string, orbitIndex: number) => {
     if (!owned) return 'No star selected.';
+    if (pending) return 'Still saving the last change.';
     const planet = free.find((entry) => entry.id === planetId);
     if (!planet) return 'That planet is not free.';
     const error = placementError(owned.system, {
@@ -91,7 +116,9 @@ export function GalaxyPage() {
     });
     if (error) return error;
     if (serverStars) {
-      const starId = serverStars.find((star) => star.seed.toLowerCase() === owned.star.seed.toLowerCase())?.id;
+      const starId = serverStars.find(
+        (star) => star.seed.toLowerCase() === owned.star.seed.toLowerCase(),
+      )?.id;
       if (!starId) return 'This star is not on the server yet.';
       server.orbit.mutate({ planetId, starId, orbitIndex });
       return null;
@@ -106,20 +133,26 @@ export function GalaxyPage() {
     return null;
   };
 
-  const onRemove = (planetId: string) =>
-    serverStars
-      ? server.orbit.mutate({ planetId, starId: null })
-      : update((prev) => ({
-      ...prev,
-      placements: prev.placements.filter((entry) => entry.planetId !== planetId),
-    }));
+  const onRemove = (planetId: string) => {
+    if (pending) return;
+    if (serverStars) server.orbit.mutate({ planetId, starId: null });
+    else
+      update((prev) => ({
+        ...prev,
+        placements: prev.placements.filter((entry) => entry.planetId !== planetId),
+      }));
+  };
 
   const onFuse = (groups: string[][], slotIndex?: number) => {
+    if (pending) return;
     if (serverStars) {
       const [planetIds] = groups;
       // The forge sends one group and a slot in server mode (Fuse all is hidden there).
       if (!planetIds || slotIndex === undefined) return;
-      server.fuse.mutate({ planetIds, slotIndex }, { onSuccess: () => setSelected(systems.length) });
+      server.fuse.mutate(
+        { planetIds, slotIndex },
+        { onSuccess: () => setSelected(systems.length) },
+      );
       return;
     }
     update((prev) => ({
@@ -129,9 +162,61 @@ export function GalaxyPage() {
     setSelected(systems.length + groups.length - 1);
   };
 
-  if (address && (planetsQuery.isLoading || (!demo && server.loading))) {
-    return (
-      <div className="card-pad text-sm text-[var(--text-secondary)]">Loading your planets…</div>
+  let body: ReactNode;
+  if (!demo && (planetsQuery.isLoading || server.loading)) {
+    body = (
+      <div className="card grid h-[560px] animate-pulse place-items-center text-sm text-[var(--text-secondary)]">
+        Loading your planets…
+      </div>
+    );
+  } else if (!demo && planetsQuery.isError) {
+    body = (
+      <LoadError what="planets" error={planetsQuery.error} onRetry={() => planetsQuery.refetch()} />
+    );
+  } else if (!demo && server.error) {
+    body = <LoadError what="stars" error={server.error} onRetry={() => server.retry()} />;
+  } else if (!serverStars && !demo) {
+    body = (
+      <p className="card-pad text-sm text-[var(--text-secondary)]">
+        Stars are not open for wallets yet. Disconnect your wallet to try the demo galaxy.
+      </p>
+    );
+  } else if (owned) {
+    const slots = serverStars ? server.map : null;
+    body = (
+      <StarSystemView
+        owned={owned}
+        free={free}
+        now={now}
+        index={current}
+        count={systems.length}
+        onPrev={onPrev}
+        onNext={onNext}
+        onPlace={onPlace}
+        onRemove={onRemove}
+        onFuse={onFuse}
+        slots={slots}
+        pending={pending}
+        unfusable={unfusable}
+        minimap={
+          <GalaxyMap
+            systems={systems}
+            selected={current}
+            onSelect={setSelected}
+            className="h-20"
+            slots={slots}
+          />
+        }
+      />
+    );
+  } else {
+    body = (
+      <StarForge
+        free={free.filter((planet) => !unfusable.has(planet.id))}
+        onFuse={onFuse}
+        slots={serverStars ? server.map : null}
+        pending={pending}
+      />
     );
   }
 
@@ -145,49 +230,33 @@ export function GalaxyPage() {
           </h1>
         </div>
         {demo && (
-          <p
-            className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]"
-            title={
-              address ? 'No planets in this wallet yet' : 'Connect a wallet to use your planets'
-            }
-          >
-            Demo
+          <p className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]">
+            <strong className="font-semibold text-[var(--text-primary)]">Demo</strong> galaxy ·
+            connect a wallet to forge Stars from your own planets
           </p>
         )}
       </header>
 
       {serverError && (
-        <p role="alert" className="card-pad text-sm text-[var(--danger)]">
-          {serverError}
-        </p>
+        <div
+          role="alert"
+          className="card-pad flex items-start justify-between gap-3 text-sm text-[var(--danger)]"
+        >
+          <p>{serverError}</p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              server.fuse.reset();
+              server.orbit.reset();
+            }}
+          >
+            Dismiss
+          </Button>
+        </div>
       )}
 
-      {owned ? (
-        <StarSystemView
-          owned={owned}
-          free={free}
-          now={now}
-          index={current}
-          count={systems.length}
-          onPrev={onPrev}
-          onNext={onNext}
-          onPlace={onPlace}
-          onRemove={onRemove}
-          onFuse={onFuse}
-          slots={serverStars ? server.map : null}
-          minimap={
-            <GalaxyMap
-              systems={systems}
-              selected={current}
-              onSelect={setSelected}
-              className="h-20"
-              slots={serverStars ? server.map : null}
-            />
-          }
-        />
-      ) : (
-        <StarForge free={free} onFuse={onFuse} slots={serverStars ? server.map : null} />
-      )}
+      {body}
     </div>
   );
 }

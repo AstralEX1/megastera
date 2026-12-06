@@ -1,13 +1,13 @@
+import { ChevronLeft } from 'pixelarticons/react/ChevronLeft.js';
+import { ChevronRight } from 'pixelarticons/react/ChevronRight.js';
 import { DiamondGem } from 'pixelarticons/react/DiamondGem.js';
 import { GitMerge } from 'pixelarticons/react/GitMerge.js';
 import { Sparkles } from 'pixelarticons/react/Sparkles.js';
 import { Star } from 'pixelarticons/react/Star.js';
 import { Zap } from 'pixelarticons/react/Zap.js';
 import { useMemo, useState } from 'react';
-import { ChevronLeft } from 'pixelarticons/react/ChevronLeft.js';
-import { ChevronRight } from 'pixelarticons/react/ChevronRight.js';
 import { Button } from '@/components/common/Button';
-import { formatMinerals } from '@/lib/minerals';
+import type { GalaxySlot } from '@/lib/starApi';
 import {
   bulkFusionPreview,
   type FusionPreview,
@@ -15,26 +15,71 @@ import {
   type StarPlanet,
   toggleForgeSelection,
 } from '@/lib/starSystems';
-import type { GalaxySlot } from '@/lib/starApi';
 import { PLANETS_PER_STAR, STAR_RARITIES } from '../../../shared/stars';
 import { PlanetSprite } from './PlanetSprite';
 import { SpaceBackdrop } from './SpaceBackdrop';
 import { StarCanvas } from './StarCanvas';
 import { SpinIcon, Stat } from './StarUi';
-import { CLASS_COLOR, CLASS_LABEL, RARITY_COLOR, typeLabel } from './starLabels';
+import {
+  CLASS_COLOR,
+  CLASS_LABEL,
+  formatBasePerDay,
+  formatPerDay,
+  RARITY_COLOR,
+  typeLabel,
+} from './starLabels';
 
 const ODDS_TOTAL = PLANETS_PER_STAR * 100;
 
+/** Output change of a fusion in plain words: "27.4 /day less". */
 function OutputDelta({ preview }: { preview: FusionPreview }) {
   const delta = preview.coreMicros - preview.planetsMicros;
   return (
     <span
-      className={delta >= 0n ? 'text-[var(--success)]' : 'text-[var(--warning)]'}
-      title="Change vs. the planets now"
+      className={`whitespace-nowrap ${delta >= 0n ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}
     >
-      {delta >= 0n ? '+' : '−'}
-      {formatMinerals(delta >= 0n ? delta : -delta)}
+      {formatPerDay(delta >= 0n ? delta : -delta)} {delta >= 0n ? 'more' : 'less'}
     </span>
+  );
+}
+
+/** Second step before planets are used up: what goes in, what comes out, and a way back. */
+function ConfirmFuse({
+  planets,
+  stars,
+  sign,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  planets: number;
+  stars: number;
+  sign: boolean;
+  pending: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <fieldset
+      aria-label="Confirm fusion"
+      className="star-pop space-y-2 rounded-lg border border-[var(--warning)]/50 bg-[var(--surface-raised)] p-3 text-xs text-[var(--text-secondary)]"
+    >
+      <p className="text-sm text-[var(--text-primary)]">
+        Fuse {planets} planets into {stars === 1 ? 'one Star' : `${stars} Stars`}?
+      </p>
+      <p>
+        The planets are used up for good: they stop producing on their own and can't be recovered.
+      </p>
+      {sign && <p>Your wallet will ask you to sign.</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" size="sm" onClick={onCancel} disabled={pending}>
+          Cancel
+        </Button>
+        <Button size="sm" onClick={onConfirm} disabled={pending} aria-busy={pending}>
+          {pending ? 'Fusing…' : 'Yes, fuse'}
+        </Button>
+      </div>
+    </fieldset>
   );
 }
 
@@ -70,9 +115,16 @@ function SlotPicker({
   const chosen = slots.find((slot) => slot.slotIndex === value);
   return (
     <div className="space-y-1.5">
-      <svg viewBox="0 0 100 100" className="mx-auto block aspect-square w-40" role="img" aria-label="Galaxy slots">
+      <svg
+        viewBox="0 0 100 100"
+        className="mx-auto block aspect-square w-40"
+        role="img"
+        aria-label="Galaxy slots"
+      >
         {slots.map((slot) => {
-          const color = slot.star ? (CLASS_COLOR[slot.star.starClass as keyof typeof CLASS_COLOR] ?? '#fff') : '#7cc7ff';
+          const color = slot.star
+            ? (CLASS_COLOR[slot.star.starClass as keyof typeof CLASS_COLOR] ?? '#fff')
+            : '#7cc7ff';
           return (
             // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcut; the arrow buttons below are the keyboard path
             <circle
@@ -89,11 +141,27 @@ function SlotPicker({
         })}
       </svg>
       <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-        <Button variant="secondary" size="sm" className="!px-2" onClick={() => step(-1)} disabled={freeSlots.length === 0} aria-label="Previous free slot">
+        <Button
+          variant="secondary"
+          size="sm"
+          className="!px-2"
+          onClick={() => step(-1)}
+          disabled={freeSlots.length === 0}
+          aria-label="Previous free slot"
+        >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
-        <span role="status">{chosen ? `Slot ${chosen.slotIndex + 1}` : 'No free slot'} · {freeSlots.length} free</span>
-        <Button variant="secondary" size="sm" className="!px-2" onClick={() => step(1)} disabled={freeSlots.length === 0} aria-label="Next free slot">
+        <span role="status">
+          {chosen ? `Slot ${chosen.slotIndex + 1}` : 'No free slot'} · {freeSlots.length} free
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="!px-2"
+          onClick={() => step(1)}
+          disabled={freeSlots.length === 0}
+          aria-label="Next free slot"
+        >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
@@ -109,21 +177,33 @@ export function ForgePanel({
   free,
   live,
   onFuse,
+  onToggle,
   slots,
+  pending = false,
 }: {
   free: readonly StarPlanet[];
   live: readonly string[];
   onFuse: FuseHandler;
+  /** Tapping a picked planet in the slot row takes it back out. */
+  onToggle?: (planetId: string) => void;
   slots?: readonly GalaxySlot[] | null;
+  /** A fusion request is in flight (server mode): no second submit. */
+  pending?: boolean;
 }) {
   const preview = forgePreview(free, live);
   const bulk = useMemo(() => bulkFusionPreview(free), [free]);
   const [slotChoice, setSlotChoice] = useState<number | null>(null);
+  // What the confirm step is open for: a preview's star seed, or 'all'. A changed pick closes it.
+  const [confirming, setConfirming] = useState<string | null>(null);
   // Default to the innermost free slot (lowest index = galaxy core); a taken choice falls back too.
   const slotIndex = slots
-    ? (slots.find((slot) => slot.slotIndex === slotChoice && !slot.star) ?? slots.find((slot) => !slot.star))?.slotIndex ?? null
+    ? ((
+        slots.find((slot) => slot.slotIndex === slotChoice && !slot.star) ??
+        slots.find((slot) => !slot.star)
+      )?.slotIndex ?? null)
     : null;
   const picked = live.flatMap((id) => free.filter((planet) => planet.id === id));
+  const bulkPlanets = bulk.groups.length * PLANETS_PER_STAR;
 
   return (
     <div className="space-y-3">
@@ -134,12 +214,23 @@ export function ForgePanel({
       >
         {Array.from({ length: PLANETS_PER_STAR }, (_, slot) => {
           const planet = picked[slot];
-          return (
-            <span
+          const ring = `grid h-11 w-11 place-items-center rounded-full ${planet ? '' : 'border border-dashed border-[var(--border-strong)]'}`;
+          return planet && onToggle ? (
+            <button
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size slot row
               key={slot}
-              className={`grid h-9 w-9 place-items-center rounded-full ${planet ? '' : 'border border-dashed border-[var(--border-strong)]'}`}
+              type="button"
+              aria-label={`Remove ${planet.name}`}
+              title={`Remove ${planet.name}`}
+              disabled={pending}
+              onClick={() => onToggle(planet.id)}
+              className={`${ring} transition-transform duration-150 ease-out active:scale-[0.94]`}
             >
+              <PlanetSprite planet={planet} className="h-9 w-9" />
+            </button>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size slot row
+            <span key={slot} className={ring}>
               {planet && <PlanetSprite planet={planet} className="h-9 w-9" />}
             </span>
           );
@@ -151,6 +242,7 @@ export function ForgePanel({
           <StarCanvas
             seed={preview.star.seed}
             starClass={preview.star.starClass}
+            mass={preview.star.mass}
             rarity={preview.star.rarity}
             className="mx-auto w-36"
           />
@@ -161,74 +253,127 @@ export function ForgePanel({
             <Stat icon={Sparkles} label="Affinity">
               {typeLabel(preview.star.affinityType)}
             </Stat>
-            <Stat icon={Zap} label="Core output per day">
-              <strong>{formatMinerals(preview.coreMicros)}</strong>/d{' '}
-              <OutputDelta preview={preview} />
+            <Stat icon={DiamondGem} label="Rarity" color={RARITY_COLOR[preview.star.rarity]}>
+              <strong>{preview.star.rarity}</strong> star
             </Stat>
           </div>
-          <ul className="space-y-1" aria-label="Rarity odds">
-            {STAR_RARITIES.map((rarity) => {
-              const pct = (preview.star.rarityOdds[rarity] / ODDS_TOTAL) * 100;
-              return (
-                <li
-                  key={rarity}
-                  className="grid grid-cols-[16px_1fr_44px] items-center gap-2 text-xs"
-                  title={rarity}
-                >
-                  <DiamondGem
-                    className="h-3.5 w-3.5"
-                    style={{ color: RARITY_COLOR[rarity] }}
-                    aria-label={rarity}
-                    role="img"
-                  />
-                  <span className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
-                    <span
-                      className="block h-full rounded-full"
-                      style={{ width: `${pct}%`, background: RARITY_COLOR[rarity] }}
-                    />
-                  </span>
-                  <span className="text-right text-[var(--text-secondary)]">{pct.toFixed(1)}%</span>
-                </li>
-              );
-            })}
-          </ul>
-          {slots && <SlotPicker slots={slots} value={slotIndex} onChange={setSlotChoice} />}
-          <Button
-            className="flex w-full items-center justify-center gap-2"
-            aria-label="Fuse"
-            disabled={Boolean(slots) && slotIndex === null}
-            onClick={() => onFuse([preview.planets.map((planet) => planet.id)], slotIndex ?? undefined)}
+          <div
+            title="Core output per day"
+            className="space-y-0.5 text-xs text-[var(--text-secondary)]"
           >
-            <GitMerge className="h-4 w-4" aria-hidden="true" />
-            Fuse
-          </Button>
+            <p>Daily minerals</p>
+            <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-[var(--text-primary)]">
+              <span className="text-[var(--text-secondary)]">
+                {formatPerDay(preview.planetsMicros)} now
+              </span>
+              <span aria-hidden="true">→</span>
+              <span className="sr-only">becomes</span>
+              <strong>{formatPerDay(preview.coreMicros)}</strong>
+              <span className="text-xs">
+                (<OutputDelta preview={preview} />)
+              </span>
+            </p>
+          </div>
+          <div>
+            <p className="mb-1 text-xs text-[var(--text-secondary)]">
+              Rarity composition of the picked planets
+            </p>
+            <ul className="space-y-1" aria-label="Rarity composition">
+              {STAR_RARITIES.map((rarity) => {
+                const pct = (preview.star.rarityOdds[rarity] / ODDS_TOTAL) * 100;
+                const top = rarity === preview.star.rarity;
+                return (
+                  <li
+                    key={rarity}
+                    className={`grid grid-cols-[16px_76px_1fr_44px] items-center gap-2 text-xs ${top ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}
+                  >
+                    <DiamondGem
+                      className="h-3.5 w-3.5"
+                      style={{ color: RARITY_COLOR[rarity] }}
+                      aria-hidden="true"
+                    />
+                    <span className={top ? 'font-semibold' : undefined}>{rarity}</span>
+                    <span className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
+                      <span
+                        className="block h-full rounded-full"
+                        style={{ width: `${pct}%`, background: RARITY_COLOR[rarity] }}
+                      />
+                    </span>
+                    <span className="text-right tabular-nums">{pct.toFixed(1)}%</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          {slots && <SlotPicker slots={slots} value={slotIndex} onChange={setSlotChoice} />}
+          {confirming === preview.star.seed ? (
+            <ConfirmFuse
+              planets={PLANETS_PER_STAR}
+              stars={1}
+              sign={Boolean(slots)}
+              pending={pending}
+              onCancel={() => setConfirming(null)}
+              onConfirm={() =>
+                onFuse([preview.planets.map((planet) => planet.id)], slotIndex ?? undefined)
+              }
+            />
+          ) : (
+            <Button
+              className="flex w-full items-center justify-center gap-2"
+              disabled={pending || (Boolean(slots) && slotIndex === null)}
+              onClick={() => setConfirming(preview.star.seed)}
+            >
+              <GitMerge className="h-4 w-4" aria-hidden="true" />
+              {pending ? 'Fusing…' : `Fuse ${PLANETS_PER_STAR} planets`}
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid min-h-32 place-items-center text-[var(--text-secondary)]">
-          <GitMerge
-            className="h-10 w-10 opacity-40"
-            aria-label={`Pick ${PLANETS_PER_STAR - live.length} more`}
-            role="img"
-          />
+        <div className="grid min-h-32 place-items-center content-center gap-2 text-center text-[var(--text-secondary)]">
+          <GitMerge className="h-10 w-10 opacity-40" aria-hidden="true" />
+          <p className="text-sm text-[var(--text-primary)]">
+            {live.length === 0
+              ? `Pick ${PLANETS_PER_STAR} planets to forge a Star`
+              : `Pick ${PLANETS_PER_STAR - live.length} more`}
+          </p>
+          <p className="max-w-56 text-xs">
+            Tap free planets to pick them. Fusing uses them up and makes one Star.
+          </p>
         </div>
       )}
 
       {!slots && bulk.groups.length > 0 && (
         <div className="space-y-2 border-t border-[var(--border)] pt-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            className="flex w-full items-center justify-center gap-2"
-            title={
-              bulk.remainder.length > 0 ? `${bulk.remainder.length} planet(s) stay free` : undefined
-            }
-            onClick={() =>
-              onFuse(bulk.groups.map((group) => group.planets.map((planet) => planet.id)))
-            }
-          >
-            <GitMerge className="h-4 w-4" aria-hidden="true" />
-            Fuse all ×{bulk.groups.length}
-          </Button>
+          {confirming === 'all' ? (
+            <ConfirmFuse
+              planets={bulkPlanets}
+              stars={bulk.groups.length}
+              sign={false}
+              pending={pending}
+              onCancel={() => setConfirming(null)}
+              onConfirm={() => {
+                setConfirming(null);
+                onFuse(bulk.groups.map((group) => group.planets.map((planet) => planet.id)));
+              }}
+            />
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="flex w-full items-center justify-center gap-2"
+              disabled={pending}
+              onClick={() => setConfirming('all')}
+            >
+              <GitMerge className="h-4 w-4" aria-hidden="true" />
+              Fuse all: {bulkPlanets} planets → {bulk.groups.length}{' '}
+              {bulk.groups.length === 1 ? 'Star' : 'Stars'}
+            </Button>
+          )}
+          {bulk.remainder.length > 0 && (
+            <p className="text-xs text-[var(--text-secondary)]">
+              {bulk.remainder.length} planet{bulk.remainder.length === 1 ? '' : 's'} stay free.
+            </p>
+          )}
           <ul className="space-y-1.5" aria-label="Fuse all preview">
             {bulk.groups.map((group) => (
               <li key={group.star.seed} className="flex items-center gap-2 text-xs">
@@ -249,10 +394,9 @@ export function ForgePanel({
                     <PlanetSprite key={planet.id} planet={planet} className="h-6 w-6" />
                   ))}
                 </span>
-                <span className="text-right">
-                  <span className="flex items-center justify-end gap-0.5 text-[var(--text-primary)]">
-                    <Zap className="h-3 w-3" aria-hidden="true" />
-                    {formatMinerals(group.coreMicros)}
+                <span className="shrink-0 text-right">
+                  <span className="block whitespace-nowrap text-[var(--text-primary)]">
+                    {formatPerDay(group.coreMicros)}
                   </span>
                   <OutputDelta preview={group} />
                 </span>
@@ -270,16 +414,15 @@ export function StarForge({
   free,
   onFuse,
   slots,
+  pending = false,
 }: {
   free: readonly StarPlanet[];
   onFuse: FuseHandler;
   slots?: readonly GalaxySlot[] | null;
+  pending?: boolean;
 }) {
-  const { live, toggle, clear } = useForgeSelection(free);
-  const fuse: FuseHandler = (groups, slotIndex) => {
-    onFuse(groups, slotIndex);
-    clear();
-  };
+  // Fused planets leave `free`, which empties the pick; a failed request keeps it for a retry.
+  const { live, toggle } = useForgeSelection(free);
 
   return (
     <section className="card" aria-label="Star forge">
@@ -291,9 +434,15 @@ export function StarForge({
       </header>
       <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         {free.length === 0 ? (
-          <p className="text-sm text-[var(--text-secondary)]">No free planets.</p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            No free planets yet.{' '}
+            <a href="/play" className="text-[var(--text-primary)] underline underline-offset-2">
+              Mint planets in Play
+            </a>{' '}
+            to forge your first Star.
+          </p>
         ) : (
-          <ul className="grid content-start grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+          <ul className="order-last grid content-start grid-cols-2 lg:order-none gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {free.map((planet) => {
               const on = live.includes(planet.id);
               return (
@@ -302,7 +451,7 @@ export function StarForge({
                     type="button"
                     aria-pressed={on}
                     aria-label={`${planet.name}, ${typeLabel(planet.planetType)}, ${planet.rarity}`}
-                    disabled={!on && live.length >= PLANETS_PER_STAR}
+                    disabled={pending || (!on && live.length >= PLANETS_PER_STAR)}
                     onClick={() => toggle(planet.id)}
                     className={`flex w-full items-center gap-2 rounded-lg border p-2 text-left text-xs transition-[border-color,background-color,transform] duration-150 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${
                       on
@@ -327,7 +476,7 @@ export function StarForge({
                       </span>
                       <span className="flex items-center gap-0.5 text-[var(--text-secondary)]">
                         <Zap className="h-3 w-3" aria-hidden="true" />
-                        {planet.baseMineralsPerDay.toString()}
+                        {formatBasePerDay(planet.baseMineralsPerDay)}
                         <span className="ml-1.5">
                           <SpinIcon planet={planet} className="h-3 w-3" />
                         </span>
@@ -342,7 +491,14 @@ export function StarForge({
         <div className="relative overflow-hidden rounded-xl border border-[var(--border)] p-3">
           <SpaceBackdrop seed="0x5eed" />
           <div className="relative">
-            <ForgePanel free={free} live={live} onFuse={fuse} slots={slots} />
+            <ForgePanel
+              free={free}
+              live={live}
+              onFuse={onFuse}
+              onToggle={toggle}
+              slots={slots}
+              pending={pending}
+            />
           </div>
         </div>
       </div>

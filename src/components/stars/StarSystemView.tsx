@@ -9,14 +9,21 @@ import { Star } from 'pixelarticons/react/Star.js';
 import { Sun } from 'pixelarticons/react/Sun.js';
 import { Undo } from 'pixelarticons/react/Undo.js';
 import { Zap } from 'pixelarticons/react/Zap.js';
-import { type CSSProperties, type DragEvent, type ReactNode, useEffect, useState } from 'react';
+import {
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Button } from '@/components/common/Button';
 import { PlanetsIcon } from '@/components/icons/PlanetsIcon';
-import { formatMinerals } from '@/lib/minerals';
+import type { GalaxySlot } from '@/lib/starApi';
 import {
+  type OwnedSystem,
   orbitOccupancy,
   orbitPhase,
-  type OwnedSystem,
   placedBonus,
   placementPreview,
   type StarPlanet,
@@ -27,18 +34,18 @@ import {
   PLANETS_PER_STAR,
   planetSpin,
   STAR_ORBIT_ZONES,
-  zoneBonusBps,
 } from '../../../shared/stars';
 import { PlanetSprite } from './PlanetSprite';
 import { SpaceBackdrop } from './SpaceBackdrop';
 import { StarCanvas } from './StarCanvas';
-import { type FuseHandler, ForgePanel, useForgeSelection } from './StarForge';
-import type { GalaxySlot } from '@/lib/starApi';
+import { ForgePanel, type FuseHandler, useForgeSelection } from './StarForge';
 import { BonusChips, OccupancyDots, SpinIcon, Stat, ZoneIcon } from './StarUi';
 import {
   CLASS_COLOR,
   CLASS_LABEL,
+  formatBasePerDay,
   formatBps,
+  formatPerDay,
   RARITY_COLOR,
   SPIN_LABEL,
   SYNERGY_ICON,
@@ -76,6 +83,10 @@ type Props = {
   slots?: readonly GalaxySlot[] | null;
   /** Galaxy minimap, docked in the map corner instead of a strip of its own. */
   minimap?: ReactNode;
+  /** A server request (fuse, place, recall) is in flight: actions are disabled until it settles. */
+  pending?: boolean;
+  /** Planets with paid upgrades: they may orbit, but the server refuses to fuse them. */
+  unfusable?: ReadonlySet<string>;
 };
 
 export function StarSystemView({
@@ -91,6 +102,8 @@ export function StarSystemView({
   onFuse,
   slots,
   minimap,
+  pending = false,
+  unfusable,
 }: Props) {
   const { star, system } = owned;
   const zones = STAR_ORBIT_ZONES[star.starClass];
@@ -100,7 +113,11 @@ export function StarSystemView({
   const [error, setError] = useState<string | null>(null);
   /** The side panel is the selected Planet or the forge; in the forge the tray picks fuse inputs. */
   const [tab, setTab] = useState<'planet' | 'forge'>('planet');
-  const forge = useForgeSelection(free);
+  const fusible = useMemo(
+    () => free.filter((planet) => !unfusable?.has(planet.id)),
+    [free, unfusable],
+  );
+  const forge = useForgeSelection(fusible);
   const forging = tab === 'forge';
   const armed = free.find((planet) => planet.id === armedId) ?? null;
   const selected =
@@ -112,7 +129,10 @@ export function StarSystemView({
       const { target } = event;
       if (
         target instanceof Element &&
-        target.closest('input, textarea, select, [contenteditable="true"]')
+        // Arrow keys inside tabs, fields or the slot picker belong to them, not to the system pager.
+        target.closest(
+          'input, textarea, select, [contenteditable="true"], [role="tablist"], [role="group"]',
+        )
       )
         return;
       if (event.key === 'ArrowLeft') onPrev();
@@ -158,13 +178,9 @@ export function StarSystemView({
     setTab(next);
   };
 
-  const fuse: FuseHandler = (groups, slotIndex) => {
-    onFuse(groups, slotIndex);
-    forge.clear();
-  };
-
+  // overflow-clip, not hidden: focus and scrollIntoView must not shift the 3D orbit map sideways.
   return (
-    <section className="card overflow-hidden" aria-label="Star system">
+    <section className="card overflow-clip" aria-label="Star system">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--border)] px-4 py-3">
         <h2 className={`${SERIF} flex items-center gap-2 text-2xl text-[var(--text-primary)]`}>
           <Star
@@ -179,21 +195,24 @@ export function StarSystemView({
           <Stat icon={DiamondGem} label="Rarity" color={RARITY_COLOR[star.rarity]}>
             {star.rarity}
           </Stat>
-          <Stat icon={Anchor} label="Mass">
-            {star.mass}
+          <Stat
+            icon={Anchor}
+            label="Mass: the fused planets' rarity weight; it sets the star class"
+          >
+            <span className="text-[var(--text-secondary)]">Mass</span> {star.mass}
           </Stat>
           <Stat icon={Sparkles} label="Affinity">
             {typeLabel(star.affinityType)}
           </Stat>
           <Stat icon={Zap} label="Core output per day">
-            <strong>{formatMinerals(star.coreMineralsPerDayMicros)}</strong>/d
+            <strong>{formatPerDay(star.coreMineralsPerDayMicros)}</strong>
           </Stat>
         </div>
         <div className="flex items-center gap-1.5">
           <Button
             variant="secondary"
             size="sm"
-            className="!px-2"
+            className="!px-2 min-h-11 min-w-11"
             onClick={onPrev}
             disabled={count <= 1}
             aria-label="Previous system"
@@ -211,7 +230,7 @@ export function StarSystemView({
           <Button
             variant="secondary"
             size="sm"
-            className="!px-2"
+            className="!px-2 min-h-11 min-w-11"
             onClick={onNext}
             disabled={count <= 1}
             aria-label="Next system"
@@ -221,14 +240,17 @@ export function StarSystemView({
         </div>
       </header>
 
-      <div className="relative isolate grid xl:grid-cols-[200px_minmax(0,1fr)_320px]">
+      <div className="relative isolate grid grid-cols-[minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_320px]">
         {/* -z-10: below xl the map column is order-first, which would otherwise paint it under the backdrop. */}
         <SpaceBackdrop seed={star.seed} glow={CLASS_COLOR[star.starClass]} className="-z-10" />
 
         <OrbitList owned={owned} now={now} selectedId={selected?.planet.id ?? null} onPick={pick} />
 
         <div className="relative order-first flex flex-col p-4 xl:order-none">
-          {minimap && <div className="absolute right-3 top-3 z-10 w-36">{minimap}</div>}
+          {/* Hidden on phones: it would cover the outer orbits; the header pager still shows n/N. */}
+          {minimap && (
+            <div className="absolute right-3 top-3 z-10 hidden w-36 sm:block">{minimap}</div>
+          )}
           {/* The square plane is tilted; the box keeps only its foreshortened height. */}
           <div className="relative mx-auto aspect-[10/7] w-full max-w-[640px] [perspective:1300px]">
             <div
@@ -291,10 +313,10 @@ export function StarSystemView({
               {zones.map((zone, orbitIndex) => {
                 const r = orbitRadius(orbitIndex, zones.length);
                 const occupied = orbitOccupancy(system, orbitIndex);
-                const zoneBps =
-                  armed && occupied < PLANETS_PER_ORBIT
-                    ? zoneBonusBps(armed.planetType, zone)
-                    : null;
+                // Same total as the PlacingPanel row for this orbit, so the two never disagree.
+                const totalBps = armed
+                  ? (placementPreview(system, armed, orbitIndex)?.bonus.totalBps ?? null)
+                  : null;
                 return (
                   <div
                     key={`label-${zone}-${r}`}
@@ -306,7 +328,7 @@ export function StarSystemView({
                       color: ZONE_COLOR[zone],
                       transform: `translate(-50%, -50%) ${UPRIGHT}`,
                     }}
-                    title={`Orbit ${orbitIndex + 1}: ${zone}`}
+                    title={`Orbit ${orbitIndex + 1}: ${zone}${totalBps !== null ? `, total bonus ${formatBps(totalBps)}` : ''}`}
                   >
                     <ZoneIcon zone={zone} className="h-3 w-3" />
                     <OccupancyDots
@@ -314,18 +336,21 @@ export function StarSystemView({
                       total={PLANETS_PER_ORBIT}
                       color={ZONE_COLOR[zone]}
                     />
-                    {zoneBps !== null && <span>{formatBps(zoneBps)}</span>}
+                    {totalBps !== null && (
+                      <span className="hidden sm:inline">{formatBps(totalBps)}</span>
+                    )}
                   </div>
                 );
               })}
 
               <div
-                className="pointer-events-none absolute left-[33%] top-[33%] w-[34%]"
+                className="pointer-events-none absolute left-[35%] top-[35%] w-[30%]"
                 style={{ transform: UPRIGHT }}
               >
                 <StarCanvas
                   seed={star.seed}
                   starClass={star.starClass}
+                  mass={star.mass}
                   rarity={star.rarity}
                   className="w-full"
                 />
@@ -362,12 +387,14 @@ export function StarSystemView({
                           aria-label={`Select ${planet.name}`}
                           aria-pressed={on}
                           className="group pointer-events-auto relative block w-full transition-transform duration-150 ease-out active:scale-95"
-                          style={{ transform: UPRIGHT }}
+                          style={{ transform: UPRIGHT, transformStyle: 'preserve-3d' }}
                         >
                           <PlanetSprite planet={planet} animate className="w-full" />
                           {on && <span aria-hidden="true" className="star-select-ring" />}
                           <span
-                            className={`pointer-events-none absolute left-1/2 top-full mt-0.5 -translate-x-1/2 whitespace-nowrap text-[11px] transition-opacity duration-150 ease-out ${
+                            // translateZ lifts the name off the tilted plane: flat on it, the orbit SVG occluded it.
+                            style={{ transform: 'translateX(-50%) translateZ(20px)' }}
+                            className={`pointer-events-none absolute bottom-full left-1/2 mb-0.5 max-w-40 truncate whitespace-nowrap rounded-sm bg-[#04050d]/70 px-1 text-[11px] transition-opacity duration-150 ease-out ${
                               on
                                 ? 'text-[var(--text-primary)] opacity-100'
                                 : 'text-[var(--text-secondary)] opacity-0 group-hover:opacity-100'
@@ -384,28 +411,28 @@ export function StarSystemView({
             </div>
           </div>
 
-          <div className="relative mt-auto flex items-center gap-3 rounded-full border border-[#7cc7ff]/15 bg-[#04050d]/70 px-3 py-1 backdrop-blur-sm">
-            <p
-              className="flex items-center gap-1 text-xs text-[var(--text-secondary)]"
-              title="Free planets"
-            >
+          <div className="relative mt-auto flex items-center gap-3 rounded-xl border border-[#7cc7ff]/15 bg-[#04050d]/70 px-3 py-1.5 backdrop-blur-sm">
+            <p className="flex shrink-0 items-center gap-1 text-xs text-[var(--text-secondary)]">
               <PlanetsIcon className="h-4 w-4" />
-              <span className="sr-only">Free planets: </span>
-              {free.length}
+              {free.length} free
             </p>
-            {free.length > 0 && (
-              <ul className="flex flex-wrap gap-1.5">
+            {free.length > 0 ? (
+              <ul className="flex min-w-0 snap-x gap-1 overflow-x-auto" aria-label="Free planets">
                 {free.map((planet) => {
                   const on = forging ? forge.live.includes(planet.id) : armedId === planet.id;
                   return (
-                    <li key={planet.id}>
+                    <li key={planet.id} className="snap-start">
                       <button
                         type="button"
                         draggable={!forging}
-                        title={`${planet.name} · ${typeLabel(planet.planetType)}`}
-                        aria-label={`${planet.name}, ${typeLabel(planet.planetType)}`}
+                        aria-label={`${planet.name}, ${typeLabel(planet.planetType)}, ${planet.rarity}`}
                         aria-pressed={on}
-                        disabled={forging && !on && forge.live.length >= PLANETS_PER_STAR}
+                        disabled={
+                          pending ||
+                          (forging &&
+                            (unfusable?.has(planet.id) ||
+                              (!on && forge.live.length >= PLANETS_PER_STAR)))
+                        }
                         onClick={() =>
                           forging
                             ? forge.toggle(planet.id)
@@ -416,22 +443,41 @@ export function StarSystemView({
                           event.dataTransfer.setData('text/plain', planet.id);
                           event.dataTransfer.effectAllowed = 'move';
                         }}
-                        className="relative grid h-12 w-12 place-items-center transition-transform duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
+                        className="flex w-16 flex-col items-center gap-0.5 rounded-md py-1 transition-transform duration-150 ease-out active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-40 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:disabled:hover:translate-y-0"
                       >
-                        <PlanetSprite planet={planet} animate={on} className="h-9 w-9" />
-                        {on && (
-                          <span
+                        <span className="relative grid h-9 w-9 place-items-center">
+                          <PlanetSprite planet={planet} animate={on} className="h-9 w-9" />
+                          {on && (
+                            <span
+                              aria-hidden="true"
+                              className="star-select-ring"
+                              // Tight ring: tray slots sit close together.
+                              style={{
+                                inset: '-2px',
+                                ...(forging ? { borderColor: 'var(--accent)' } : {}),
+                              }}
+                            />
+                          )}
+                        </span>
+                        <span className="flex max-w-full items-center gap-0.5 text-[10px] leading-tight text-[var(--text-primary)]">
+                          <DiamondGem
+                            className="h-2.5 w-2.5 shrink-0"
+                            style={{
+                              color: RARITY_COLOR[planet.rarity as keyof typeof RARITY_COLOR],
+                            }}
                             aria-hidden="true"
-                            className="star-select-ring"
-                            // Tight ring: tray slots sit close together.
-                            style={{ inset: '-2px', ...(forging ? { borderColor: 'var(--accent)' } : {}) }}
                           />
-                        )}
+                          <span className="truncate">{planet.name}</span>
+                        </span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
+            ) : (
+              <p className="text-xs text-[var(--text-secondary)]">
+                Fused or placed: every planet is in use.
+              </p>
             )}
           </div>
         </div>
@@ -449,7 +495,7 @@ export function StarSystemView({
                 role="tab"
                 aria-selected={tab === name}
                 onClick={() => openTab(name)}
-                className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 transition-colors duration-150 ease-out ${
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 transition-colors duration-150 ease-out ${
                   tab === name
                     ? 'bg-[var(--text-primary)] text-[#06070d]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -467,26 +513,44 @@ export function StarSystemView({
 
           {forging ? (
             <section role="tabpanel" aria-label="Star forge">
-              <ForgePanel free={free} live={forge.live} onFuse={fuse} slots={slots} />
+              <ForgePanel
+                free={fusible}
+                live={forge.live}
+                onFuse={onFuse}
+                onToggle={forge.toggle}
+                slots={slots}
+                pending={pending}
+              />
             </section>
-          ) : armed ? (
-            <PlacingPanel
-              owned={owned}
-              armed={armed}
-              hoverOrbit={hoverOrbit}
-              onHover={setHoverOrbit}
-              onPlace={place}
-            />
-          ) : selected ? (
-            <AtlasEntry
-              owned={owned}
-              planet={selected.planet}
-              orbitIndex={selected.orbitIndex}
-              zone={zones[selected.orbitIndex] as OrbitZone}
-              now={now}
-              onRecall={() => onRemove(selected.planet.id)}
-            />
-          ) : null}
+          ) : (
+            <section role="tabpanel" aria-label="Planet">
+              {armed ? (
+                <PlacingPanel
+                  owned={owned}
+                  armed={armed}
+                  hoverOrbit={hoverOrbit}
+                  onHover={setHoverOrbit}
+                  onPlace={place}
+                  onCancel={() => setArmedId(null)}
+                  pending={pending}
+                />
+              ) : selected ? (
+                <AtlasEntry
+                  owned={owned}
+                  planet={selected.planet}
+                  orbitIndex={selected.orbitIndex}
+                  zone={zones[selected.orbitIndex] as OrbitZone}
+                  now={now}
+                  onRecall={() => onRemove(selected.planet.id)}
+                  pending={pending}
+                />
+              ) : (
+                <p className="py-6 text-center text-sm text-[var(--text-secondary)]">
+                  No planets in orbit yet. Pick a free planet in the tray, then tap an orbit.
+                </p>
+              )}
+            </section>
+          )}
           {error && (
             <p role="alert" className="text-sm text-[var(--danger)]">
               {error}
@@ -512,14 +576,11 @@ function OrbitList({
 }) {
   const zones = STAR_ORBIT_ZONES[owned.star.starClass];
   return (
-    <nav className="relative border-t border-[var(--border)] bg-[#06070d]/55 p-3 backdrop-blur-sm xl:border-r xl:border-t-0">
-      <h3
-        className="mb-1 flex items-center gap-1.5 px-2 text-xs text-[var(--text-secondary)]"
-        title="In orbit"
-      >
+    // order-last: below xl the selected Planet panel comes right after the map, the list after it.
+    <nav className="relative order-last border-t border-[var(--border)] bg-[#06070d]/55 p-3 backdrop-blur-sm xl:order-none xl:border-r xl:border-t-0">
+      <h3 className="mb-1 flex items-center gap-1.5 px-2 text-xs text-[var(--text-secondary)]">
         <PlanetsIcon className="h-4 w-4" />
-        <span className="sr-only">In orbit</span>
-        {owned.placements.length}
+        {owned.placements.length} in orbit
       </h3>
       {zones.map((zone, orbitIndex) => {
         const here = owned.placements.filter((entry) => entry.orbitIndex === orbitIndex);
@@ -546,7 +607,7 @@ function OrbitList({
                         type="button"
                         onClick={() => onPick(planet.id)}
                         aria-current={on ? 'true' : undefined}
-                        className={`flex w-full items-center gap-2 border-l-2 px-2 py-1 text-left transition-colors duration-150 ease-out ${
+                        className={`flex min-h-11 w-full items-center gap-2 border-l-2 px-2 py-1 text-left xl:min-h-0 transition-colors duration-150 ease-out ${
                           on
                             ? 'border-[#7cc7ff] bg-[#7cc7ff]/10'
                             : 'border-transparent hover:bg-[#7cc7ff]/5'
@@ -599,6 +660,7 @@ function AtlasEntry({
   zone,
   now,
   onRecall,
+  pending,
 }: {
   owned: OwnedSystem;
   planet: StarPlanet;
@@ -606,6 +668,7 @@ function AtlasEntry({
   zone: OrbitZone;
   now: Date;
   onRecall: () => void;
+  pending: boolean;
 }) {
   const bonus = placedBonus(owned, planet.id, now);
   const spin = planetSpin(planet.seed);
@@ -631,7 +694,9 @@ function AtlasEntry({
         >
           Entry {String(entry).padStart(3, '0')} · {zone} orbit {orbitIndex + 1}
         </p>
-        <h3 className={`${SERIF} text-4xl leading-tight text-[var(--text-primary)]`}>
+        <h3
+          className={`${SERIF} line-clamp-2 break-words text-4xl leading-tight text-[var(--text-primary)]`}
+        >
           {planet.name}
         </h3>
         <p
@@ -642,7 +707,7 @@ function AtlasEntry({
         </p>
       </div>
       <div>
-        <Leader label="Orbit bonus">
+        <Leader label="Orbit bonus (to daily minerals)">
           {bonus.inTransfer ? (
             <span className="flex items-center gap-1" title="Hohmann transfer: no orbit bonus yet">
               <Hourglass className="h-3 w-3" aria-hidden="true" />
@@ -671,12 +736,12 @@ function AtlasEntry({
                 {bonus.synergies.map((kind) => {
                   const IconComponent = SYNERGY_ICON[kind];
                   return (
-                    <span key={kind} title={SYNERGY_LABEL[kind]} className="text-[var(--success)]">
-                      <IconComponent
-                        className="h-3 w-3"
-                        aria-label={SYNERGY_LABEL[kind]}
-                        role="img"
-                      />
+                    <span
+                      key={kind}
+                      className="flex items-center gap-0.5 text-xs text-[var(--success)]"
+                    >
+                      <IconComponent className="h-3 w-3" aria-hidden="true" />
+                      {SYNERGY_LABEL[kind]}
                     </span>
                   );
                 })}
@@ -688,17 +753,18 @@ function AtlasEntry({
         <Leader label="Spin">
           <span title={SPIN_LABEL[spin]}>{spin}</span>
         </Leader>
-        <Leader label="Base">{planet.baseMineralsPerDay.toString()}/d</Leader>
+        <Leader label="Base">{formatBasePerDay(planet.baseMineralsPerDay)}</Leader>
       </div>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         onClick={onRecall}
+        disabled={pending}
         aria-label={`Recall ${planet.name}`}
-        className="flex w-full items-center justify-center gap-2 rounded-full border border-[var(--text-primary)]/70 px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-[background-color,color,transform] duration-150 ease-out hover:bg-[var(--text-primary)] hover:text-[#06070d] active:scale-[0.97]"
+        className="flex min-h-11 w-full items-center justify-center gap-2"
       >
         <Undo className="h-4 w-4" aria-hidden="true" />
-        Recall
-      </button>
+        {pending ? 'Saving…' : 'Recall'}
+      </Button>
     </div>
   );
 }
@@ -710,25 +776,36 @@ function PlacingPanel({
   hoverOrbit,
   onHover,
   onPlace,
+  onCancel,
+  pending,
 }: {
   owned: OwnedSystem;
   armed: StarPlanet;
   hoverOrbit: number | null;
   onHover: (orbitIndex: number | null) => void;
   onPlace: (planetId: string, orbitIndex: number) => void;
+  onCancel: () => void;
+  pending: boolean;
 }) {
   const { system } = owned;
   const zones = STAR_ORBIT_ZONES[owned.star.starClass];
   return (
     <div className="star-pop rounded-xl border border-[#7cc7ff]/40 bg-[var(--surface-raised)] p-3">
-      <p className="mb-2 flex items-center gap-2 text-sm text-[var(--text-primary)]">
-        <PlanetSprite planet={armed} animate className="h-8 w-8" />
-        <strong className={`${SERIF} text-xl`}>
-          <span className="sr-only">Placing </span>
-          {armed.name}
-        </strong>
-        <span className="text-xs text-[var(--text-secondary)]">{typeLabel(armed.planetType)}</span>
-        <SpinIcon planet={armed} />
+      <div className="mb-2 flex items-center gap-2 text-sm text-[var(--text-primary)]">
+        <PlanetSprite planet={armed} animate className="h-8 w-8 shrink-0" />
+        <p className="min-w-0 flex-1">
+          <strong className={`${SERIF} block truncate text-xl`}>Placing {armed.name}</strong>
+          <span className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+            {typeLabel(armed.planetType)} <SpinIcon planet={armed} />
+          </span>
+        </p>
+        <Button variant="secondary" size="sm" onClick={onCancel} aria-label="Cancel placing">
+          Cancel
+        </Button>
+      </div>
+      <p className="mb-2 text-xs text-[var(--text-secondary)]">
+        Tap an orbit, or drag the planet onto the map. The % is the total bonus to its daily
+        minerals.
       </p>
       <ul className="space-y-1.5">
         {zones.map((zone, orbitIndex) => {
@@ -740,14 +817,14 @@ function PlacingPanel({
               <button
                 type="button"
                 aria-label={`Orbit ${orbitIndex + 1}, ${zone}${preview ? `, ${formatBps(preview.bonus.totalBps)}` : ', full'}`}
-                disabled={!preview}
+                disabled={!preview || pending}
                 onClick={() => onPlace(armed.id, orbitIndex)}
                 onPointerEnter={() => onHover(orbitIndex)}
                 onPointerLeave={() => onHover(null)}
                 onFocus={() => onHover(orbitIndex)}
                 onBlur={() => onHover(null)}
-                className={`w-full rounded-lg border px-2.5 py-1.5 text-left text-xs transition-[border-color,background-color] duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-40 ${
-                  hoverOrbit === orbitIndex
+                className={`min-h-11 w-full rounded-lg border px-2.5 py-1.5 text-left text-xs transition-[border-color,background-color] duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-40 ${
+                  hoverOrbit === orbitIndex && preview
                     ? 'border-[#7cc7ff] bg-[#7cc7ff]/10'
                     : 'border-[var(--border)]'
                 }`}
@@ -768,11 +845,8 @@ function PlacingPanel({
                   <span className="font-semibold text-[var(--text-primary)]">
                     {preview ? formatBps(preview.bonus.totalBps) : '—'}
                     {preview && preview.gainedByOthers > 0 && (
-                      <span
-                        className="ml-1 text-[var(--success)]"
-                        title={`Boosts ${preview.gainedByOthers} neighbour(s)`}
-                      >
-                        ↑{preview.gainedByOthers}
+                      <span className="ml-1 font-normal text-[var(--success)]">
+                        +{preview.gainedByOthers} neighbour{preview.gainedByOthers === 1 ? '' : 's'}
                       </span>
                     )}
                   </span>

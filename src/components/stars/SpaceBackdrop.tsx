@@ -3,7 +3,15 @@ import { useEffect, useRef } from 'react';
 const SIZE = 300;
 
 /** Deterministic pixel starfield with a soft glow, painted once; the scene Planets and Stars float on. */
-export function SpaceBackdrop({ seed, glow, className = '' }: { seed: string; glow?: string; className?: string }) {
+export function SpaceBackdrop({
+  seed,
+  glow,
+  className = '',
+}: {
+  seed: string;
+  glow?: string;
+  className?: string;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
