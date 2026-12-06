@@ -215,6 +215,15 @@
 .star-orbit-counter {
   animation-direction: reverse;
 }
+/* Selected Planet on the holographic map: slow dashed ring. */
+.star-select-ring {
+  position: absolute;
+  inset: -18%;
+  border: 1px dashed #7cc7ff;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: star-orbit 10s linear infinite;
+}
 .star-pop {
   transition:
     opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -229,7 +238,8 @@
 @media (prefers-reduced-motion: reduce) {
   /* Paused at the negative delay = each Planet still sits at its own phase. */
   .star-orbit,
-  .star-orbit-counter {
+  .star-orbit-counter,
+  .star-select-ring {
     animation-play-state: paused;
   }
   .star-pop {

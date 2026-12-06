@@ -6,6 +6,8 @@ import {
   type FusionPlanet,
   groupForBulkFusion,
   orbitSynergies,
+  PLANET_SPINS,
+  planetSpin,
   planetStarBonus,
   STAR_ORBIT_ZONES,
   starClassForMass,
@@ -114,6 +116,37 @@ describe('zones', () => {
     expect(stellarWindPulseBps(4_999, 'frozen')).toBe(3_749);
     expect(stellarWindPulseBps(-1, 'frozen')).toBe(0);
     expect(stellarWindPulseBps(1_234, null)).toBe(1_234);
+  });
+});
+
+describe('planet spin', () => {
+  it('is seed-deterministic and spreads across all three spins', () => {
+    const seed = seedOf('planet-0');
+    expect(planetSpin(seed)).toBe(planetSpin(seed.toUpperCase() as Hex));
+    const seen = new Set(Array.from({ length: 60 }, (_, index) => planetSpin(seedOf(`spin-${index}`))));
+    expect([...seen].sort()).toEqual([...PLANET_SPINS].sort());
+  });
+
+  it('gives fast spinners a magnetosphere against amplified bad pulses only', () => {
+    expect(stellarWindPulseBps(-5_000, 'hot', 'fast')).toBe(-5_000);
+    expect(stellarWindPulseBps(5_000, 'hot', 'fast')).toBe(6_250);
+    expect(stellarWindPulseBps(-4_000, 'frozen', 'fast')).toBe(-3_000);
+    expect(stellarWindPulseBps(-5_000, 'hot', 'slow')).toBe(-6_250);
+  });
+
+  it('tidally locks a slow spinner on the innermost orbit only', () => {
+    const synergies = orbitSynergies({
+      starClass: 'yellow',
+      affinityType: 'void',
+      placements: [
+        { planetId: 'inner', planetType: 'desert', orbitIndex: 0, spin: 'slow' },
+        { planetId: 'outer', planetType: 'desert', orbitIndex: 1, spin: 'slow' },
+        { planetId: 'fast', planetType: 'rocky', orbitIndex: 0, spin: 'fast' },
+      ],
+    });
+    expect(synergies.get('inner')?.kinds).toEqual(['tidalLock']);
+    expect(synergies.get('outer')?.kinds).toEqual([]);
+    expect(synergies.get('fast')?.kinds).toEqual([]);
   });
 });
 

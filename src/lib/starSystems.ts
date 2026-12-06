@@ -12,6 +12,7 @@ import {
   planetTypeId,
   type PlanetStarBonus,
   planetStarBonus,
+  planetSpin,
   STAR_ORBIT_ZONES,
   type Star,
   type StarClass,
@@ -113,7 +114,12 @@ export function resolveSystems(planets: readonly StarPlanet[], state: StarState)
     const planet = byId.get(stored.planetId);
     const owner = systems.find((entry) => entry.star.seed === stored.starSeed);
     if (!planet || !owner || used.has(planet.id)) continue;
-    const placement = { planetId: planet.id, planetType: planet.planetType, orbitIndex: stored.orbitIndex };
+    const placement = {
+      planetId: planet.id,
+      planetType: planet.planetType,
+      orbitIndex: stored.orbitIndex,
+      spin: planetSpin(planet.seed),
+    };
     const next = [...owner.placements, { ...placement, assignedAt: stored.assignedAt, planet }];
     if (placementError(owner.system, placement)) continue;
     used.add(planet.id);
@@ -138,7 +144,7 @@ export function orbitOccupancy(system: StarSystem, orbitIndex: number) {
 
 /** What a Planet would earn on an orbit once its transfer lands; null when the orbit is full. */
 export function placementPreview(system: StarSystem, planet: StarPlanet, orbitIndex: number) {
-  const placement = { planetId: planet.id, planetType: planet.planetType, orbitIndex };
+  const placement = { planetId: planet.id, planetType: planet.planetType, orbitIndex, spin: planetSpin(planet.seed) };
   if (placementError(system, placement)) return null;
   const candidate = { ...system, placements: [...system.placements, placement] };
   // Right after assignment the Planet is in its Hohmann transfer; preview the arrived state.

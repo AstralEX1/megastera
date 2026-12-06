@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { createBackendPlanetPreview } from '@/components/planets/BackendPlanetPreview';
 import { PLANET_CONFIG } from '@/config/planetConfig';
 import type { StarPlanet } from '@/lib/starSystems';
+import { planetSpin, SPIN_SPEED } from '../../../shared/stars';
 
 /** The GIF's own cadence; faster only burns CPU on pixel art. */
 const FRAME_MS = GENERATOR_CONFIG.durationMs / GENERATOR_CONFIG.frameCount;
@@ -39,6 +40,7 @@ export function PlanetSprite({
     const type = isPlanetType(planet.planetType) ? planet.planetType : 'rocky';
     return derivePlanetPreviewForType(input, PLANET_CONFIG, type).visual;
   }, [planet]);
+  const speed = SPIN_SPEED[planetSpin(planet.seed)];
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -60,13 +62,13 @@ export function PlanetSprite({
     const tick = (now: number) => {
       if (now - last >= FRAME_MS) {
         last = now;
-        draw(now - start);
+        draw((now - start) * speed);
       }
       id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [descriptor, animate, reduceMotion]);
+  }, [descriptor, animate, reduceMotion, speed]);
 
   // The 128px frame leaves room for satellites; zoom so the disk (plus cloud rim) fills the box.
   const zoom = GENERATOR_CONFIG.outputSize / (descriptor.traits.diameter + 6);

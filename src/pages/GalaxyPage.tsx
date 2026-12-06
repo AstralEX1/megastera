@@ -1,3 +1,5 @@
+import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAccount } from 'wagmi';
 import { GalaxyMap } from '@/components/stars/GalaxyMap';
@@ -91,7 +93,7 @@ export function GalaxyPage() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="telemetry text-[var(--text-secondary)]">Season 2 · Stars</p>
-          <h1 className="font-hud text-2xl font-semibold text-[var(--text-primary)]">Galaxy</h1>
+          <h1 className="font-['Instrument_Serif',serif] font-normal text-5xl leading-none text-[var(--text-primary)]">Galaxy</h1>
         </div>
         {demo && (
           <p

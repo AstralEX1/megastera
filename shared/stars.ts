@@ -100,6 +100,7 @@ export const STELLAR_WIND_BPS: Readonly<Record<OrbitZone, number>> = {
 
 export const SYNERGY_BPS = {
   trojans: 400,
+  tidalLock: 400,
   jupiterShield: 300,
   tidalHeating: 500,
   cradleOfLife: 500,
@@ -107,6 +108,12 @@ export const SYNERGY_BPS = {
   affinity: 500,
 } as const;
 export type SynergyKind = keyof typeof SYNERGY_BPS;
+
+/** Axial spin, rolled once from the Planet seed. */
+export const PLANET_SPINS = ['slow', 'normal', 'fast'] as const;
+export type PlanetSpin = (typeof PLANET_SPINS)[number];
+/** Cosmetic: how fast the Planet's surface turns in the Galaxy view. */
+export const SPIN_SPEED: Readonly<Record<PlanetSpin, number>> = { slow: 0.5, normal: 1, fast: 2 };
 
 const SHIELDED_TYPES = new Set(['rocky', 'gaia', 'oceanic', 'desert']);
 
@@ -132,6 +139,10 @@ function roll(seed: Hex, label: string, modulo: number): number {
     ),
   );
   return Number(value % BigInt(modulo));
+}
+
+export function planetSpin(seed: Hex): PlanetSpin {
+  return PLANET_SPINS[roll(seed.toLowerCase() as Hex, 'MEGASTERA_SPIN_V1', PLANET_SPINS.length)] as PlanetSpin;
 }
 
 /** Order-independent: the same five Planets always forge the same Star. */
@@ -234,17 +245,23 @@ export function zoneBonusBps(planetType: string, zone: OrbitZone): number {
   return ZONE_BPS_BY_DISTANCE[distance] ?? ZONE_FAR_PENALTY_BPS;
 }
 
-/** Scales a Galaxy Pulse modifier by the orbit's stellar wind; truncates toward zero. */
-export function stellarWindPulseBps(pulseBps: number, zone: OrbitZone | null): number {
+/**
+ * Scales a Galaxy Pulse modifier by the orbit's stellar wind; truncates toward zero.
+ * Magnetosphere: a fast spinner's dynamo stops the wind from amplifying a bad pulse.
+ */
+export function stellarWindPulseBps(pulseBps: number, zone: OrbitZone | null, spin: PlanetSpin = 'normal'): number {
   if (!Number.isInteger(pulseBps)) throw new RangeError('Galaxy Pulse bps must be an integer.');
   if (zone === null) return pulseBps;
-  return Math.trunc((pulseBps * STELLAR_WIND_BPS[zone]) / BPS) + 0; // +0 normalises -0
+  const wind = spin === 'fast' && pulseBps < 0 ? Math.min(BPS, STELLAR_WIND_BPS[zone]) : STELLAR_WIND_BPS[zone];
+  return Math.trunc((pulseBps * wind) / BPS) + 0; // +0 normalises -0
 }
 
 export type OrbitPlacement = {
   planetId: string;
   planetType: string;
   orbitIndex: number;
+  /** Defaults to normal when the caller does not know the seed. */
+  spin?: PlanetSpin;
 };
 
 export type StarSystem = {
@@ -326,6 +343,8 @@ export function orbitSynergies(system: StarSystem): Map<string, SynergyResult> {
     ) {
       kinds.push('cradleOfLife');
     }
+    // A slow spinner on the innermost orbit locks one face to the star, like Mercury nearly does.
+    if (planet.spin === 'slow' && planet.orbitIndex === 0) kinds.push('tidalLock');
     if (resonanceChain) kinds.push('resonanceChain');
     if (planet.planetType === affinity) kinds.push('affinity');
     const raw = kinds.reduce((sum, kind) => sum + SYNERGY_BPS[kind], 0);

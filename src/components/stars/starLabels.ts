@@ -3,14 +3,18 @@ import { CloudSun } from 'pixelarticons/react/CloudSun.js';
 import { Fire } from 'pixelarticons/react/Fire.js';
 import { Heart } from 'pixelarticons/react/Heart.js';
 import { Link } from 'pixelarticons/react/Link.js';
+import { Lock } from 'pixelarticons/react/Lock.js';
 import { Shield } from 'pixelarticons/react/Shield.js';
+import { SpeedFast } from 'pixelarticons/react/SpeedFast.js';
+import { SpeedMedium } from 'pixelarticons/react/SpeedMedium.js';
+import { SpeedSlow } from 'pixelarticons/react/SpeedSlow.js';
 import { Snowflake } from 'pixelarticons/react/Snowflake.js';
 import { SnowflakeSolid } from 'pixelarticons/react/SnowflakeSolid.js';
 import { Sparkles } from 'pixelarticons/react/Sparkles.js';
 import { Sun } from 'pixelarticons/react/Sun.js';
 import { Zap } from 'pixelarticons/react/Zap.js';
 import type { ComponentType, SVGProps } from 'react';
-import type { OrbitZone, StarClass, StarRarity, SynergyKind } from '../../../shared/stars';
+import type { OrbitZone, PlanetSpin, StarClass, StarRarity, SynergyKind } from '../../../shared/stars';
 
 export type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -46,11 +50,20 @@ export const ZONE_ICON: Record<OrbitZone, Icon> = {
 
 export const SYNERGY_ICON: Record<SynergyKind, Icon> = {
   trojans: Link,
+  tidalLock: Lock,
   jupiterShield: Shield,
   tidalHeating: Zap,
   cradleOfLife: Heart,
   resonanceChain: AudioWaveform,
   affinity: Sparkles,
+};
+
+export const SPIN_ICON: Record<PlanetSpin, Icon> = { slow: SpeedSlow, normal: SpeedMedium, fast: SpeedFast };
+
+export const SPIN_LABEL: Record<PlanetSpin, string> = {
+  slow: 'Slow spin: tidal lock on the innermost orbit',
+  normal: 'Normal spin',
+  fast: 'Fast spin: magnetosphere, stellar wind cannot amplify a bad pulse',
 };
 
 export const RARITY_COLOR: Record<StarRarity, string> = {
@@ -62,6 +75,7 @@ export const RARITY_COLOR: Record<StarRarity, string> = {
 
 export const SYNERGY_LABEL: Record<SynergyKind, string> = {
   trojans: 'Trojans',
+  tidalLock: 'Tidal lock',
   jupiterShield: 'Jupiter shield',
   tidalHeating: 'Tidal heating',
   cradleOfLife: 'Cradle of life',

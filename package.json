@@ -31,6 +31,7 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@fontsource/instrument-serif": "^5.3.0",
     "@gsap/react": "^2.1.2",
     "@megaplanets/planet-generator": "workspace:*",
     "@mui/material": "^9.3.1",
