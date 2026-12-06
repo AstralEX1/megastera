@@ -14,7 +14,9 @@ vi.mock('@/hooks/useBackendPlanets', () => ({
 }));
 // Planet sprites rasterise a full frame each; the page logic is what is under test here.
 vi.mock('@/components/stars/PlanetSprite', () => ({
-  PlanetSprite: ({ planet }: { planet: { name: string } }) => <span data-testid="planet-sprite">{planet.name}</span>,
+  PlanetSprite: ({ planet }: { planet: { name: string } }) => (
+    <span data-testid="planet-sprite">{planet.name}</span>
+  ),
 }));
 
 import { GalaxyPage } from './GalaxyPage';
@@ -32,7 +34,9 @@ describe('Galaxy page', () => {
     expect(screen.getByRole('region', { name: 'Star system' })).toBeInTheDocument();
     expect(screen.getAllByTestId('star-fallback').length).toBeGreaterThan(0);
     expect(container.querySelector('[data-star-canvas="webgl"]')).toBeNull();
-    expect(screen.getByRole('button', { name: /Yellow star|Red dwarf|White star|Blue giant/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Yellow star|Red dwarf|White star|Blue giant/ }),
+    ).toBeInTheDocument();
   });
 
   it('previews zone bonuses and places a free planet on an orbit', () => {
@@ -55,8 +59,13 @@ describe('Galaxy page', () => {
 
   it('forges a star from five picked planets and adds it to the galaxy', () => {
     render(<GalaxyPage />);
-    const forge = screen.getByRole('region', { name: 'Star forge' });
-    const picks = within(forge).getAllByRole('button', { pressed: false });
+    const system = screen.getByRole('region', { name: 'Star system' });
+    fireEvent.click(within(system).getByRole('tab', { name: 'Forge' }));
+    const forge = within(system).getByRole('tabpanel', { name: 'Star forge' });
+    // In the Forge tab the free-planet tray becomes the fuse picker.
+    const picks = within(system)
+      .getAllByRole('button', { pressed: false })
+      .filter((button) => !button.getAttribute('aria-label')?.startsWith('Select'));
     for (const button of picks.slice(0, 5)) fireEvent.click(button);
 
     expect(within(forge).getByRole('status', { name: '5 of 5 selected' })).toBeInTheDocument();

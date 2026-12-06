@@ -21,12 +21,16 @@ const EMPTY_STATE: StarState = { stars: [], placements: [] };
 
 // shortcut: client-only star state, replace with /stars API when the backend lands
 function useStarState(owner: string, demo: boolean) {
-  const init = () => ({ owner, state: loadStarState(owner) ?? (demo ? demoStarState() : EMPTY_STATE) });
+  const init = () => ({
+    owner,
+    state: loadStarState(owner) ?? (demo ? demoStarState() : EMPTY_STATE),
+  });
   const [entry, setEntry] = useState(init);
   if (entry.owner !== owner) setEntry(init());
   useEffect(() => saveStarState(entry.owner, entry.state), [entry]);
   const update = useCallback(
-    (change: (state: StarState) => StarState) => setEntry((current) => ({ ...current, state: change(current.state) })),
+    (change: (state: StarState) => StarState) =>
+      setEntry((current) => ({ ...current, state: change(current.state) })),
     [],
   );
   return [entry.state, update] as const;
@@ -57,7 +61,10 @@ export function GalaxyPage() {
   }, []);
 
   const step = useCallback(
-    (delta: number) => setSelected((index) => (systems.length ? (index + delta + systems.length) % systems.length : 0)),
+    (delta: number) =>
+      setSelected((index) =>
+        systems.length ? (index + delta + systems.length) % systems.length : 0,
+      ),
     [systems.length],
   );
   const onPrev = useCallback(() => step(-1), [step]);
@@ -67,25 +74,40 @@ export function GalaxyPage() {
     if (!owned) return 'No star selected.';
     const planet = free.find((entry) => entry.id === planetId);
     if (!planet) return 'That planet is not free.';
-    const error = placementError(owned.system, { planetId, planetType: planet.planetType, orbitIndex });
+    const error = placementError(owned.system, {
+      planetId,
+      planetType: planet.planetType,
+      orbitIndex,
+    });
     if (error) return error;
     update((prev) => ({
       ...prev,
-      placements: [...prev.placements, { planetId, starSeed: owned.star.seed, orbitIndex, assignedAt: Date.now() }],
+      placements: [
+        ...prev.placements,
+        { planetId, starSeed: owned.star.seed, orbitIndex, assignedAt: Date.now() },
+      ],
     }));
     return null;
   };
 
   const onRemove = (planetId: string) =>
-    update((prev) => ({ ...prev, placements: prev.placements.filter((entry) => entry.planetId !== planetId) }));
+    update((prev) => ({
+      ...prev,
+      placements: prev.placements.filter((entry) => entry.planetId !== planetId),
+    }));
 
   const onFuse = (groups: string[][]) => {
-    update((prev) => ({ ...prev, stars: [...prev.stars, ...groups.map((planetIds) => ({ planetIds }))] }));
+    update((prev) => ({
+      ...prev,
+      stars: [...prev.stars, ...groups.map((planetIds) => ({ planetIds }))],
+    }));
     setSelected(systems.length + groups.length - 1);
   };
 
   if (address && planetsQuery.isLoading) {
-    return <div className="card-pad text-sm text-[var(--text-secondary)]">Loading your planets…</div>;
+    return (
+      <div className="card-pad text-sm text-[var(--text-secondary)]">Loading your planets…</div>
+    );
   }
 
   return (
@@ -93,12 +115,16 @@ export function GalaxyPage() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="telemetry text-[var(--text-secondary)]">Season 2 · Stars</p>
-          <h1 className="font-['Instrument_Serif',serif] font-normal text-5xl leading-none text-[var(--text-primary)]">Galaxy</h1>
+          <h1 className="font-['Instrument_Serif',serif] font-normal text-5xl leading-none text-[var(--text-primary)]">
+            Galaxy
+          </h1>
         </div>
         {demo && (
           <p
             className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]"
-            title={address ? 'No planets in this wallet yet' : 'Connect a wallet to use your planets'}
+            title={
+              address ? 'No planets in this wallet yet' : 'Connect a wallet to use your planets'
+            }
           >
             Demo
           </p>
@@ -116,11 +142,19 @@ export function GalaxyPage() {
           onNext={onNext}
           onPlace={onPlace}
           onRemove={onRemove}
-          minimap={<GalaxyMap systems={systems} selected={current} onSelect={setSelected} className="h-20" />}
+          onFuse={onFuse}
+          minimap={
+            <GalaxyMap
+              systems={systems}
+              selected={current}
+              onSelect={setSelected}
+              className="h-20"
+            />
+          }
         />
-      ) : null}
-
-      <StarForge free={free} onFuse={onFuse} />
+      ) : (
+        <StarForge free={free} onFuse={onFuse} />
+      )}
     </div>
   );
 }
