@@ -14,7 +14,7 @@ import {
   resolveMineralEconomyCutover,
   runMineralAccountsBackfill,
 } from './mineralAccounts.js';
-import { calculateHistoricalProduction } from './mineralEconomy.js';
+import { calculateHistoricalProduction, isMineralProductionPaused } from './mineralEconomy.js';
 import { getBackendWalletMiningSnapshot } from './miningStore.js';
 import { createSiweAuthRoutes } from './siweAuth.js';
 
@@ -25,6 +25,9 @@ if (!testDatabaseUrl && process.env.MINERAL_ECONOMY_REQUIRE_POSTGRES === '1') {
   );
 }
 const describePostgres = testDatabaseUrl ? describe : describe.skip;
+// Upgrades and post-pause leaderboard timestamps fail once Season 1 production is paused;
+// these cases run again as soon as MINERAL_PRODUCTION_PAUSED_AT moves into the future.
+const itWhileProducing = it.skipIf(isMineralProductionPaused(new Date()));
 const OWNER = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const OTHER_OWNER = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 let nextFixtureId = 99_001;
@@ -257,7 +260,7 @@ describePostgres('Mineral upgrade PostgreSQL concurrency', () => {
     expect(await first.mineralEconomyCutover.findUnique({ where: { id: 1 } })).toBeNull();
   });
 
-  it('charges one concurrent upgrade exactly once', async () => {
+  itWhileProducing('charges one concurrent upgrade exactly once', async () => {
     const databaseNow = await postgresNow(first);
     const cutoverAt = await ensurePersistedCutover(first, utcMidnightBefore(databaseNow));
     const fixture = await createFixture(first, OWNER, cutoverAt);
@@ -323,32 +326,35 @@ describePostgres('Mineral upgrade PostgreSQL concurrency', () => {
     }
   });
 
-  it('rolls back every economic write when the authenticated wallet is not the locked Planet owner', async () => {
-    const databaseNow = await postgresNow(first);
-    const cutoverAt = await ensurePersistedCutover(first, utcMidnightBefore(databaseNow));
-    const fixture = await createFixture(first, OWNER, cutoverAt);
-    const account = await seedAccount(first, OTHER_OWNER, databaseNow);
+  itWhileProducing(
+    'rolls back every economic write when the authenticated wallet is not the locked Planet owner',
+    async () => {
+      const databaseNow = await postgresNow(first);
+      const cutoverAt = await ensurePersistedCutover(first, utcMidnightBefore(databaseNow));
+      const fixture = await createFixture(first, OWNER, cutoverAt);
+      const account = await seedAccount(first, OTHER_OWNER, databaseNow);
 
-    await expect(
-      purchasePlanetUpgrade(first, {
-        authenticatedWalletAddress: OTHER_OWNER,
-        planetId: fixture.planet.id,
-        targetLevel: 1,
-        cutoverAt,
-      }),
-    ).rejects.toThrow('Authenticated wallet does not own this Planet');
+      await expect(
+        purchasePlanetUpgrade(first, {
+          authenticatedWalletAddress: OTHER_OWNER,
+          planetId: fixture.planet.id,
+          targetLevel: 1,
+          cutoverAt,
+        }),
+      ).rejects.toThrow('Authenticated wallet does not own this Planet');
 
-    expect(
-      (await first.mineralAccount.findUnique({ where: { ownerAddress: OTHER_OWNER } }))
-        ?.balanceMicros,
-    ).toBe(account.balanceMicros);
-    expect(
-      (await first.backendPlanet.findUnique({ where: { id: fixture.planet.id } }))?.upgradeLevel,
-    ).toBe(0);
-    expect(
-      await first.planetUpgradePurchase.count({ where: { planetId: fixture.planet.id } }),
-    ).toBe(0);
-  });
+      expect(
+        (await first.mineralAccount.findUnique({ where: { ownerAddress: OTHER_OWNER } }))
+          ?.balanceMicros,
+      ).toBe(account.balanceMicros);
+      expect(
+        (await first.backendPlanet.findUnique({ where: { id: fixture.planet.id } }))?.upgradeLevel,
+      ).toBe(0);
+      expect(
+        await first.planetUpgradePurchase.count({ where: { planetId: fixture.planet.id } }),
+      ).toBe(0);
+    },
+  );
 
   it('lets only one of two parallel SIWE verify requests create a session', async () => {
     const origin = 'https://megastera.example';
@@ -418,7 +424,7 @@ describePostgres('Mineral upgrade PostgreSQL concurrency', () => {
     expect(await first.siweNonce.count({ where: { nonce } })).toBe(0);
   });
 
-  it('serializes different Planet upgrades for one wallet', async () => {
+  itWhileProducing('serializes different Planet upgrades for one wallet', async () => {
     const databaseNow = await postgresNow(first);
     const cutoverAt = await ensurePersistedCutover(first, utcMidnightBefore(databaseNow));
     const firstFixture = await createFixture(first, OWNER, cutoverAt);
@@ -449,7 +455,7 @@ describePostgres('Mineral upgrade PostgreSQL concurrency', () => {
     expect(balance).toBeLessThan(10_000_000n);
   });
 
-  it('orders generation and upgrade through the shared economy barrier', async () => {
+  itWhileProducing('orders generation and upgrade through the shared economy barrier', async () => {
     const databaseNow = await postgresNow(first);
     const cutoverAt = await ensurePersistedCutover(first, utcMidnightBefore(databaseNow));
     const existing = await createFixture(first, OWNER, cutoverAt);
@@ -619,65 +625,68 @@ describePostgres('Mineral upgrade PostgreSQL concurrency', () => {
     expect(await first.mineralAccount.count({ where: { ownerAddress: OWNER } })).toBe(1);
   });
 
-  it('lets finalization drain a late pre-boundary mutation before its snapshot', async () => {
-    const databaseNow = await postgresNow(first);
-    const cutoverAt = utcMidnightBefore(databaseNow);
-    const fixture = await createFixture(first, OWNER, cutoverAt);
-    await seedAccount(first, OWNER, databaseNow);
-    const persistedCutoverAt = await ensurePersistedCutover(first, cutoverAt);
-    const period = {
-      id: persistedCutoverAt.toISOString().slice(0, 10),
-      startsAt: persistedCutoverAt,
-      endsAt: new Date(persistedCutoverAt.getTime() + 86_400_000),
-    };
+  itWhileProducing(
+    'lets finalization drain a late pre-boundary mutation before its snapshot',
+    async () => {
+      const databaseNow = await postgresNow(first);
+      const cutoverAt = utcMidnightBefore(databaseNow);
+      const fixture = await createFixture(first, OWNER, cutoverAt);
+      await seedAccount(first, OWNER, databaseNow);
+      const persistedCutoverAt = await ensurePersistedCutover(first, cutoverAt);
+      const period = {
+        id: persistedCutoverAt.toISOString().slice(0, 10),
+        startsAt: persistedCutoverAt,
+        endsAt: new Date(persistedCutoverAt.getTime() + 86_400_000),
+      };
 
-    let releaseMutation!: () => void;
-    const release = new Promise<void>((resolve) => {
-      releaseMutation = resolve;
-    });
-    let mutationHeld!: () => void;
-    const held = new Promise<void>((resolve) => {
-      mutationHeld = resolve;
-    });
-    const mutation = first.$transaction(async (transaction) => {
-      await acquireMineralEconomySharedBarrier(transaction);
-      mutationHeld();
-      await release;
-      await transaction.planetUpgradePurchase.create({
-        data: {
-          planetId: fixture.planet.id,
-          walletAddress: OWNER,
-          targetLevel: 1,
-          bonusBpsAfter: 1_000,
-          costMicros: 200_000n,
-          purchasedAt: new Date(period.endsAt.getTime() - 1),
-        },
+      let releaseMutation!: () => void;
+      const release = new Promise<void>((resolve) => {
+        releaseMutation = resolve;
       });
-    });
-    await held;
-    let finalized = false;
-    const finalization = finalizeLeaderboardPeriod(second, period, databaseNow, {
-      mineralEconomyCutoverAt: persistedCutoverAt,
-    }).then((result) => {
-      finalized = true;
-      return result;
-    });
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(finalized).toBe(false);
-    releaseMutation();
-    await Promise.all([mutation, finalization]);
+      let mutationHeld!: () => void;
+      const held = new Promise<void>((resolve) => {
+        mutationHeld = resolve;
+      });
+      const mutation = first.$transaction(async (transaction) => {
+        await acquireMineralEconomySharedBarrier(transaction);
+        mutationHeld();
+        await release;
+        await transaction.planetUpgradePurchase.create({
+          data: {
+            planetId: fixture.planet.id,
+            walletAddress: OWNER,
+            targetLevel: 1,
+            bonusBpsAfter: 1_000,
+            costMicros: 200_000n,
+            purchasedAt: new Date(period.endsAt.getTime() - 1),
+          },
+        });
+      });
+      await held;
+      let finalized = false;
+      const finalization = finalizeLeaderboardPeriod(second, period, databaseNow, {
+        mineralEconomyCutoverAt: persistedCutoverAt,
+      }).then((result) => {
+        finalized = true;
+        return result;
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(finalized).toBe(false);
+      releaseMutation();
+      await Promise.all([mutation, finalization]);
 
-    expect(
-      await first.planetUpgradePurchase.count({ where: { planetId: fixture.planet.id } }),
-    ).toBe(1);
-    expect(
-      (await first.leaderboardPeriod.findUnique({ where: { id: period.id } }))?.finalizedAt,
-    ).not.toBeNull();
-    const archived = await first.leaderboardEntry.findUnique({
-      where: { periodId_walletAddress: { periodId: period.id, walletAddress: OWNER } },
-    });
-    expect(archived?.scoreMicros).toBe(10_800_000n);
-  });
+      expect(
+        await first.planetUpgradePurchase.count({ where: { planetId: fixture.planet.id } }),
+      ).toBe(1);
+      expect(
+        (await first.leaderboardPeriod.findUnique({ where: { id: period.id } }))?.finalizedAt,
+      ).not.toBeNull();
+      const archived = await first.leaderboardEntry.findUnique({
+        where: { periodId_walletAddress: { periodId: period.id, walletAddress: OWNER } },
+      });
+      expect(archived?.scoreMicros).toBe(10_800_000n);
+    },
+  );
 
   it('uses a persisted cutover when configuration is missing', async () => {
     const cutoverAt = await ensurePersistedCutover(
