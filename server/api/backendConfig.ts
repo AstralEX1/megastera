@@ -9,6 +9,7 @@ export type BackendPlanetConfig = {
   /** Optional in dependency overrides so pre-v2 Planet APIs remain source-compatible. */
   mineralEconomyCutoverAt?: Date | null;
   mineralUpgradesEnabled?: boolean;
+  starsEnabled?: boolean;
   galaxyPulseStartBlock?: bigint | null;
   siweOrigin?: string;
   siweSessionSecret?: string;
@@ -41,12 +42,16 @@ function parseMineralEconomyCutoverAt(env: Record<string, string | undefined>): 
   return value;
 }
 
-function parseMineralUpgradesEnabled(env: Record<string, string | undefined>): boolean {
-  const raw = env.MINERAL_UPGRADES_ENABLED?.trim().toLowerCase();
+function parseBooleanFlag(env: Record<string, string | undefined>, name: string): boolean {
+  const raw = env[name]?.trim().toLowerCase();
   if (!raw) return false;
   if (raw === 'true' || raw === '1' || raw === 'yes' || raw === 'on') return true;
   if (raw === 'false' || raw === '0' || raw === 'no' || raw === 'off') return false;
-  throw new Error('MINERAL_UPGRADES_ENABLED must be a boolean.');
+  throw new Error(`${name} must be a boolean.`);
+}
+
+function parseMineralUpgradesEnabled(env: Record<string, string | undefined>): boolean {
+  return parseBooleanFlag(env, 'MINERAL_UPGRADES_ENABLED');
 }
 
 function parseGalaxyPulseStartBlock(env: Record<string, string | undefined>): bigint | null {
@@ -128,6 +133,8 @@ export function loadBackendPlanetConfig(
     .filter((value, index, values) => value !== rpcUrl && values.indexOf(value) === index)
     .slice(0, 3);
   const mineralEconomy = loadMineralEconomyConfig(env);
+  const starsEnabled = parseBooleanFlag(env, 'STARS_ENABLED');
+  const siweRequired = mineralEconomy.mineralUpgradesEnabled || starsEnabled;
   return {
     chainId: BASE_CHAIN_ID,
     rpcUrl,
@@ -136,7 +143,8 @@ export function loadBackendPlanetConfig(
     confirmations,
     galaxyPulseStartBlock: parseGalaxyPulseStartBlock(env),
     ...mineralEconomy,
-    siweOrigin: parseSiweOrigin(env, mineralEconomy.mineralUpgradesEnabled),
-    siweSessionSecret: parseSiweSessionSecret(env, mineralEconomy.mineralUpgradesEnabled),
+    starsEnabled,
+    siweOrigin: parseSiweOrigin(env, siweRequired),
+    siweSessionSecret: parseSiweSessionSecret(env, siweRequired),
   };
 }
