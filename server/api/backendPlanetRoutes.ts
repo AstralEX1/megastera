@@ -21,6 +21,7 @@ import {
   assertGalaxyPulseFresh,
   isGalaxyPulseFreshnessError,
 } from './galaxyPulseFreshness.js';
+import { createStarRoutes, type StarRouteDependencies } from './starRoutes.js';
 import {
   createSiweAuthRoutes,
   getSiweSessionAddress,
@@ -43,7 +44,7 @@ export type BackendPlanetRouteDependencies = {
     prisma: PrismaClient,
     now: Date,
   ) => Promise<void>;
-};
+} & Partial<Pick<StarRouteDependencies, 'fuseStar' | 'setPlanetOrbit' | 'getGalaxyMap' | 'listStars'>>;
 
 const MAX_BATCH = 50;
 const planetIdSchema = z.string().min(1).max(128).regex(/^[A-Za-z0-9-]+$/);
@@ -120,6 +121,16 @@ export function createBackendPlanetRoutes(
     getPrisma,
     loadConfig: dependencies.loadConfig,
     now: dependencies.now,
+  }));
+
+  app.route('/', createStarRoutes({
+    loadConfig: dependencies.loadConfig,
+    getPrisma,
+    now: dependencies.now,
+    fuseStar: dependencies.fuseStar,
+    setPlanetOrbit: dependencies.setPlanetOrbit,
+    getGalaxyMap: dependencies.getGalaxyMap,
+    listStars: dependencies.listStars,
   }));
 
   const generate = async (reference: BackendPlanetReference) => {
