@@ -1,5 +1,9 @@
 import type { Hex } from 'viem';
-import { GALAXY_SLOT_COUNT, galaxySlotPosition, isGalaxySlotIndex } from '../../shared/galaxyMap.js';
+import {
+  GALAXY_SLOT_COUNT,
+  galaxySlotPosition,
+  isGalaxySlotIndex,
+} from '../../shared/galaxyMap.js';
 import {
   deriveStar,
   PLANETS_PER_STAR,
@@ -14,13 +18,21 @@ import { acquireMineralWalletLock, getPostgresClockTimestamp } from './mineralAc
 export type StarErrorStatus = 400 | 403 | 404 | 409 | 422;
 
 export class StarError extends Error {
-  constructor(readonly status: StarErrorStatus, message: string) {
+  constructor(
+    readonly status: StarErrorStatus,
+    message: string,
+  ) {
     super(message);
     this.name = 'StarError';
   }
 }
 
-export type StarOrbitView = { planetId: string; orbitIndex: number; assignedAt: string; arrivesAt: string };
+export type StarOrbitView = {
+  planetId: string;
+  orbitIndex: number;
+  assignedAt: string;
+  arrivesAt: string;
+};
 
 export type StarView = {
   id: string;
@@ -51,11 +63,18 @@ export type GalaxyMapSlot = {
   slotIndex: number;
   x: number;
   y: number;
-  star: { id: string; seed: string; starClass: string; rarity: string; ownerAddress: string } | null;
+  star: {
+    id: string;
+    seed: string;
+    starClass: string;
+    rarity: string;
+    ownerAddress: string;
+  } | null;
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID_PATTERN.test(value);
+const isUuid = (value: unknown): value is string =>
+  typeof value === 'string' && UUID_PATTERN.test(value);
 const normalizeOwner = (address: string) => address.toLowerCase();
 // createMany through PrismaPg surfaces the conflict as a raw DriverAdapterError (cause.originalCode 23505), not P2002.
 const isUniqueConstraintError = (error: unknown) => {
@@ -76,7 +95,9 @@ async function uniqueOr409<T>(write: Promise<T>, message: string): Promise<T> {
 /** Row locks in sorted id order so two fusions sharing planets cannot deadlock. */
 async function lockPlanets(tx: Prisma.TransactionClient, planetIds: readonly string[]) {
   for (const id of [...planetIds].sort()) {
-    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "backend_planets" WHERE "id" = ${id} FOR UPDATE`);
+    await tx.$queryRaw(
+      Prisma.sql`SELECT "id" FROM "backend_planets" WHERE "id" = ${id} FOR UPDATE`,
+    );
   }
   return tx.backendPlanet.findMany({ where: { id: { in: [...planetIds] } } });
 }
@@ -113,7 +134,12 @@ function toStarView(row: StarRow): StarView {
   };
 }
 
-function toOrbitView(row: { planetId: string; starId: string; orbitIndex: number; assignedAt: Date }): OrbitView {
+function toOrbitView(row: {
+  planetId: string;
+  starId: string;
+  orbitIndex: number;
+  assignedAt: Date;
+}): OrbitView {
   return {
     planetId: row.planetId,
     starId: row.starId,
@@ -160,14 +186,27 @@ export async function fuseStar(
       })),
     );
 
-    const existing = await tx.star.findUnique({ where: { seed: derived.seed }, include: starViewInclude });
-    if (existing && normalizeOwner(existing.ownerAddress) === owner && existing.slotIndex === slotIndex) {
+    const existing = await tx.star.findUnique({
+      where: { seed: derived.seed },
+      include: starViewInclude,
+    });
+    if (
+      existing &&
+      normalizeOwner(existing.ownerAddress) === owner &&
+      existing.slotIndex === slotIndex
+    ) {
       return { star: toStarView(existing), created: false };
+    }
+    // The core is built from base output only, so fusing would silently destroy paid upgrades.
+    if (planets.some((planet) => planet.upgradeLevel > 0)) {
+      throw new StarError(409, 'Planet has paid upgrades and cannot be fused.');
     }
     if ((await tx.starFusion.count({ where: { planetId: { in: ids } } })) > 0) {
       throw new StarError(409, 'Planet is already fused.');
     }
-    if ((await tx.orbitAssignment.count({ where: { planetId: { in: ids }, removedAt: null } })) > 0) {
+    if (
+      (await tx.orbitAssignment.count({ where: { planetId: { in: ids }, removedAt: null } })) > 0
+    ) {
       throw new StarError(409, 'Planet is already on an orbit.');
     }
     if (await tx.star.findUnique({ where: { slotIndex } })) {
@@ -197,7 +236,11 @@ export async function fuseStar(
       'Planet is already fused.',
     );
     return {
-      star: toStarView({ ...star, fusions: ids.map((planetId) => ({ planetId })), orbitAssignments: [] }),
+      star: toStarView({
+        ...star,
+        fusions: ids.map((planetId) => ({ planetId })),
+        orbitAssignments: [],
+      }),
       created: true,
     };
   });
@@ -256,7 +299,11 @@ export async function setPlanetOrbit(
         starClass: star.starClass as StarClass,
         affinityType: star.affinityType,
         placements: [
-          ...others.map((row) => ({ planetId: row.planetId, planetType: row.planet.planetType, orbitIndex: row.orbitIndex })),
+          ...others.map((row) => ({
+            planetId: row.planetId,
+            planetType: row.planet.planetType,
+            orbitIndex: row.orbitIndex,
+          })),
           { planetId, planetType: planet.planetType, orbitIndex },
         ],
       });
@@ -271,7 +318,8 @@ export async function setPlanetOrbit(
     }
 
     const now = await getPostgresClockTimestamp(tx);
-    if (active) await tx.orbitAssignment.update({ where: { id: active.id }, data: { removedAt: now } });
+    if (active)
+      await tx.orbitAssignment.update({ where: { id: active.id }, data: { removedAt: now } });
     const created = await uniqueOr409(
       tx.orbitAssignment.create({ data: { planetId, starId, orbitIndex, assignedAt: now } }),
       'Planet is already on an orbit.',
@@ -284,7 +332,14 @@ export async function getGalaxyMap(
   prisma: PrismaClient,
 ): Promise<{ slotCount: number; slots: GalaxyMapSlot[] }> {
   const stars = await prisma.star.findMany({
-    select: { id: true, slotIndex: true, seed: true, starClass: true, rarity: true, ownerAddress: true },
+    select: {
+      id: true,
+      slotIndex: true,
+      seed: true,
+      starClass: true,
+      rarity: true,
+      ownerAddress: true,
+    },
   });
   const bySlot = new Map(stars.map(({ slotIndex, ...star }) => [slotIndex, star]));
   return {

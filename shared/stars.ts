@@ -2,7 +2,7 @@ import { encodeAbiParameters, type Hex, keccak256 } from 'viem';
 
 /** Season 2 Stars: pure, deterministic rules. Integer bps/micros only, no floats in economy. */
 
-export const STAR_ALGORITHM_VERSION = 'MEGASTERA_STAR_V1' as const;
+export const STAR_ALGORITHM_VERSION = 'MEGASTERA_STAR_V2' as const;
 export const PLANETS_PER_STAR = 5;
 export const PLANETS_PER_ORBIT = 2;
 export const HOHMANN_TRANSFER_MS = 12 * 60 * 60 * 1000;
@@ -34,12 +34,17 @@ export type Star = {
   mass: number;
   affinityType: string;
   coreMineralsPerDayMicros: bigint;
-  /** Chance of each rarity in this fusion, out of 500 (for the forge preview). */
+  /** Weight of each rarity in this fusion, out of 500; the heaviest one (ties go rarer) is the Star's rarity. */
   rarityOdds: Readonly<Record<StarRarity, number>>;
 };
 
 /** Planet rarity -> star "mass". Mass picks the class, like real stellar classification. */
-const RARITY_MASS: Readonly<Record<StarRarity, number>> = { Common: 1, Uncommon: 2, Epic: 4, Legendary: 8 };
+const RARITY_MASS: Readonly<Record<StarRarity, number>> = {
+  Common: 1,
+  Uncommon: 2,
+  Epic: 4,
+  Legendary: 8,
+};
 
 /** Each fused planet adds this weight vector [Common, Uncommon, Epic, Legendary]; sums to 100. */
 const RARITY_WEIGHTS: Readonly<Record<StarRarity, readonly [number, number, number, number]>> = {
@@ -66,7 +71,8 @@ export const LUMINOSITY_BPS: Readonly<Record<StarClass, number>> = {
 
 /** Orbit temperatures, inner to outer. Hotter stars push the zones outward. */
 export const STAR_ORBIT_ZONES: Readonly<Record<StarClass, readonly OrbitZone[]>> = {
-  'red-dwarf': ['warm', 'temperate', 'cold', 'frozen'],
+  // Cool and long-lived: two frozen orbits make it the home of nebula and void Planets.
+  'red-dwarf': ['warm', 'temperate', 'cold', 'frozen', 'frozen'],
   yellow: ['hot', 'warm', 'temperate', 'cold', 'frozen'],
   white: ['hot', 'hot', 'warm', 'temperate', 'cold'],
   'blue-giant': ['hot', 'hot', 'hot', 'warm', 'temperate', 'cold'],
@@ -85,7 +91,7 @@ export const PREFERRED_ZONES: Readonly<Record<string, readonly OrbitZone[]>> = {
   void: ['frozen'],
 };
 
-export const ROCKY_ZONE_BPS = 250;
+export const ROCKY_ZONE_BPS = 750;
 const ZONE_BPS_BY_DISTANCE = [1_500, 500, 0] as const;
 const ZONE_FAR_PENALTY_BPS = -1_000;
 
@@ -142,7 +148,9 @@ function roll(seed: Hex, label: string, modulo: number): number {
 }
 
 export function planetSpin(seed: Hex): PlanetSpin {
-  return PLANET_SPINS[roll(seed.toLowerCase() as Hex, 'MEGASTERA_SPIN_V1', PLANET_SPINS.length)] as PlanetSpin;
+  return PLANET_SPINS[
+    roll(seed.toLowerCase() as Hex, 'MEGASTERA_SPIN_V1', PLANET_SPINS.length)
+  ] as PlanetSpin;
 }
 
 /** Order-independent: the same five Planets always forge the same Star. */
@@ -190,18 +198,14 @@ export function deriveStar(planets: readonly FusionPlanet[]): Star {
   });
 
   const seed = deriveStarSeed(planets.map((planet) => planet.seed));
-  const mass = rarities.reduce((sum, rarity) => sum + RARITY_MASS[rarity], 0) + roll(seed, 'mass', 3);
+  const mass =
+    rarities.reduce((sum, rarity) => sum + RARITY_MASS[rarity], 0) + roll(seed, 'mass', 3);
 
   const rarityOdds = starRarityOdds(rarities);
-  let ticket = roll(seed, 'rarity', PLANETS_PER_STAR * 100);
-  let rarity: StarRarity = 'Common';
-  for (const candidate of STAR_RARITIES) {
-    if (ticket < rarityOdds[candidate]) {
-      rarity = candidate;
-      break;
-    }
-    ticket -= rarityOdds[candidate];
-  }
+  // Crafting, not a lottery: the forge preview shows the result, so a roll could be farmed across combinations.
+  const rarity = STAR_RARITIES.reduce((best, candidate) =>
+    rarityOdds[candidate] >= rarityOdds[best] ? candidate : best,
+  );
 
   const typeCounts = new Map<string, number>();
   for (const planet of planets) {
@@ -209,7 +213,10 @@ export function deriveStar(planets: readonly FusionPlanet[]): Star {
     typeCounts.set(type, (typeCounts.get(type) ?? 0) + 1);
   }
   const topCount = Math.max(...typeCounts.values());
-  const tied = [...typeCounts].filter(([, count]) => count === topCount).map(([type]) => type).sort();
+  const tied = [...typeCounts]
+    .filter(([, count]) => count === topCount)
+    .map(([type]) => type)
+    .sort();
   const affinityType = tied[roll(seed, 'affinity', tied.length)] as string;
 
   const baseSum = planets.reduce((sum, planet) => sum + planet.baseMineralsPerDay, 0n);
@@ -241,7 +248,9 @@ export function zoneBonusBps(planetType: string, zone: OrbitZone): number {
   const preferred = PREFERRED_ZONES[type];
   if (!preferred) return 0;
   const zoneIndex = ORBIT_ZONES.indexOf(zone);
-  const distance = Math.min(...preferred.map((entry) => Math.abs(ORBIT_ZONES.indexOf(entry) - zoneIndex)));
+  const distance = Math.min(
+    ...preferred.map((entry) => Math.abs(ORBIT_ZONES.indexOf(entry) - zoneIndex)),
+  );
   return ZONE_BPS_BY_DISTANCE[distance] ?? ZONE_FAR_PENALTY_BPS;
 }
 
@@ -249,10 +258,17 @@ export function zoneBonusBps(planetType: string, zone: OrbitZone): number {
  * Scales a Galaxy Pulse modifier by the orbit's stellar wind; truncates toward zero.
  * Magnetosphere: a fast spinner's dynamo stops the wind from amplifying a bad pulse.
  */
-export function stellarWindPulseBps(pulseBps: number, zone: OrbitZone | null, spin: PlanetSpin = 'normal'): number {
+export function stellarWindPulseBps(
+  pulseBps: number,
+  zone: OrbitZone | null,
+  spin: PlanetSpin = 'normal',
+): number {
   if (!Number.isInteger(pulseBps)) throw new RangeError('Galaxy Pulse bps must be an integer.');
   if (zone === null) return pulseBps;
-  const wind = spin === 'fast' && pulseBps < 0 ? Math.min(BPS, STELLAR_WIND_BPS[zone]) : STELLAR_WIND_BPS[zone];
+  const wind =
+    spin === 'fast' && pulseBps < 0
+      ? Math.min(BPS, STELLAR_WIND_BPS[zone])
+      : STELLAR_WIND_BPS[zone];
   return Math.trunc((pulseBps * wind) / BPS) + 0; // +0 normalises -0
 }
 
@@ -282,10 +298,17 @@ export function validateStarSystem(system: StarSystem): void {
   const perOrbit = new Map<number, number>();
   const seen = new Set<string>();
   for (const placement of system.placements) {
-    if (!Number.isInteger(placement.orbitIndex) || placement.orbitIndex < 0 || placement.orbitIndex >= orbitCount) {
-      throw new RangeError(`Orbit ${placement.orbitIndex} does not exist for a ${system.starClass} star.`);
+    if (
+      !Number.isInteger(placement.orbitIndex) ||
+      placement.orbitIndex < 0 ||
+      placement.orbitIndex >= orbitCount
+    ) {
+      throw new RangeError(
+        `Orbit ${placement.orbitIndex} does not exist for a ${system.starClass} star.`,
+      );
     }
-    if (seen.has(placement.planetId)) throw new Error(`Planet ${placement.planetId} is placed twice.`);
+    if (seen.has(placement.planetId))
+      throw new Error(`Planet ${placement.planetId} is placed twice.`);
     seen.add(placement.planetId);
     const count = (perOrbit.get(placement.orbitIndex) ?? 0) + 1;
     if (count > PLANETS_PER_ORBIT) throw new RangeError(`Orbit ${placement.orbitIndex} is full.`);
@@ -306,12 +329,22 @@ export function orbitSynergies(system: StarSystem): Map<string, SynergyResult> {
     planetType: planetTypeId(placement.planetType),
   }));
   const orbitCount = STAR_ORBIT_ZONES[system.starClass].length;
-  const occupiedOrbits = new Set(placements.map((placement) => placement.orbitIndex));
-  const resonanceChain = occupiedOrbits.size === orbitCount;
-  const gasGiantOrbits = placements.filter((p) => p.planetType === 'gas-giant').map((p) => p.orbitIndex);
-  const temperate = placements.filter((p) => orbitZone(system.starClass, p.orbitIndex) === 'temperate');
+  const perOrbit = new Map<number, number>();
+  for (const placement of placements)
+    perOrbit.set(placement.orbitIndex, (perOrbit.get(placement.orbitIndex) ?? 0) + 1);
+  // Only a completely full system resonates.
+  const resonanceChain =
+    perOrbit.size === orbitCount &&
+    [...perOrbit.values()].every((count) => count === PLANETS_PER_ORBIT);
+  const gasGiantOrbits = placements
+    .filter((p) => p.planetType === 'gas-giant')
+    .map((p) => p.orbitIndex);
+  const temperate = placements.filter(
+    (p) => orbitZone(system.starClass, p.orbitIndex) === 'temperate',
+  );
   const cradleOfLife =
-    temperate.some((p) => p.planetType === 'gaia') && temperate.some((p) => p.planetType === 'oceanic');
+    temperate.some((p) => p.planetType === 'gaia') &&
+    temperate.some((p) => p.planetType === 'oceanic');
   const affinity = planetTypeId(system.affinityType);
 
   const results = new Map<string, SynergyResult>();
@@ -327,12 +360,15 @@ export function orbitSynergies(system: StarSystem): Map<string, SynergyResult> {
     ) {
       kinds.push('trojans');
     }
-    if (SHIELDED_TYPES.has(planet.planetType) && gasGiantOrbits.some((orbit) => orbit > planet.orbitIndex)) {
+    if (
+      SHIELDED_TYPES.has(planet.planetType) &&
+      gasGiantOrbits.some((orbit) => orbit > planet.orbitIndex)
+    ) {
       kinds.push('jupiterShield');
     }
     if (
       planet.planetType === 'volcanic' &&
-      gasGiantOrbits.some((orbit) => Math.abs(orbit - planet.orbitIndex) === 1)
+      gasGiantOrbits.some((orbit) => orbit > planet.orbitIndex)
     ) {
       kinds.push('tidalHeating');
     }
@@ -379,7 +415,15 @@ export function planetStarBonus(input: {
   if (!placement) throw new Error(`Planet ${input.planetId} is not in this system.`);
   const synergy = orbitSynergies(input.system).get(input.planetId) as SynergyResult;
   if (input.at.getTime() < transferArrivesAt(input.assignedAt).getTime()) {
-    return { inTransfer: true, zone: null, luminosityBps: 0, zoneBps: 0, synergyBps: 0, synergies: [], totalBps: 0 };
+    return {
+      inTransfer: true,
+      zone: null,
+      luminosityBps: 0,
+      zoneBps: 0,
+      synergyBps: 0,
+      synergies: [],
+      totalBps: 0,
+    };
   }
   const zone = orbitZone(input.system.starClass, placement.orbitIndex);
   const luminosityBps = LUMINOSITY_BPS[input.system.starClass];

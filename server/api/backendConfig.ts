@@ -69,7 +69,8 @@ function parseSiweOrigin(
 ): string | undefined {
   const raw = env.SIWE_ORIGIN?.trim();
   if (!raw) {
-    if (requiredForUpgrades) throw new Error('SIWE_ORIGIN is required when upgrades are enabled.');
+    if (requiredForUpgrades)
+      throw new Error('SIWE_ORIGIN is required when upgrades or stars are enabled.');
     return undefined;
   }
   let origin: URL;
@@ -91,7 +92,7 @@ function parseSiweSessionSecret(
   const secret = env.SIWE_SESSION_SECRET?.trim();
   if (!secret) {
     if (requiredForUpgrades) {
-      throw new Error('SIWE_SESSION_SECRET is required when upgrades are enabled.');
+      throw new Error('SIWE_SESSION_SECRET is required when upgrades or stars are enabled.');
     }
     return undefined;
   }

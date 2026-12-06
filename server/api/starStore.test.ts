@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PrismaClient } from './generated/prisma/client.js';
 import { deriveStar, STAR_ALGORITHM_VERSION, transferArrivesAt } from '../../shared/stars.js';
-import { fuseStar, getGalaxyMap, listStars, setPlanetOrbit, StarError } from './starStore.js';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { fuseStar, getGalaxyMap, listStars, StarError, setPlanetOrbit } from './starStore.js';
 
 const OWNER = '0x1111111111111111111111111111111111111111';
 const OTHER = '0x2222222222222222222222222222222222222222';
@@ -20,6 +20,7 @@ type PlanetRow = {
   rarity: string;
   baseMineralsPerDay: bigint;
   status: string;
+  upgradeLevel: number;
 };
 type StarRow = {
   id: string;
@@ -34,7 +35,14 @@ type StarRow = {
   coreMineralsPerDayMicros: bigint;
   fusedAt: Date;
 };
-type OrbitRow = { id: string; planetId: string; starId: string; orbitIndex: number; assignedAt: Date; removedAt: Date | null };
+type OrbitRow = {
+  id: string;
+  planetId: string;
+  starId: string;
+  orbitIndex: number;
+  assignedAt: Date;
+  removedAt: Date | null;
+};
 
 function makePlanet(id: string, index: number, overrides: Partial<PlanetRow> = {}): PlanetRow {
   return {
@@ -45,13 +53,22 @@ function makePlanet(id: string, index: number, overrides: Partial<PlanetRow> = {
     rarity: 'Common',
     baseMineralsPerDay: 10n + BigInt(index),
     status: 'READY',
+    upgradeLevel: 0,
     ...overrides,
   };
 }
 
 const p2002 = () => Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 
-function makePrisma(options: { clock?: Date; failStarCreate?: boolean; failFusionCreate?: boolean; failFusionCreateRaw?: boolean; failOrbitCreate?: boolean } = {}) {
+function makePrisma(
+  options: {
+    clock?: Date;
+    failStarCreate?: boolean;
+    failFusionCreate?: boolean;
+    failFusionCreateRaw?: boolean;
+    failOrbitCreate?: boolean;
+  } = {},
+) {
   const planets = new Map<string, PlanetRow>();
   [...PLANET_IDS, SPARE_ID].forEach((id, index) => {
     planets.set(id, makePlanet(id, index));
@@ -69,7 +86,12 @@ function makePrisma(options: { clock?: Date; failStarCreate?: boolean; failFusio
     orbitAssignments: orbits.filter((o) => o.starId === star.id && o.removedAt === null),
   });
   const findStar = (where: { id?: string; seed?: string; slotIndex?: number }) =>
-    stars.find((s) => (where.id ?? s.id) === s.id && (where.seed ?? s.seed) === s.seed && (where.slotIndex ?? s.slotIndex) === s.slotIndex);
+    stars.find(
+      (s) =>
+        (where.id ?? s.id) === s.id &&
+        (where.seed ?? s.seed) === s.seed &&
+        (where.slotIndex ?? s.slotIndex) === s.slotIndex,
+    );
   const idIn = (where: { planetId: { in: string[] } }) => where.planetId.in;
 
   const tx = {
@@ -88,47 +110,88 @@ function makePrisma(options: { clock?: Date; failStarCreate?: boolean; failFusio
     }),
     backendPlanet: {
       findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
-        where.id.in.map((id) => planets.get(id)).filter(Boolean)),
+        where.id.in.map((id) => planets.get(id)).filter(Boolean),
+      ),
     },
     star: {
-      findUnique: vi.fn(({ where, include }: { where: { id?: string; seed?: string; slotIndex?: number }; include?: unknown }) => {
-        const star = findStar(where);
-        return star ? (include ? withRelations(star) : { ...star }) : null;
-      }),
+      findUnique: vi.fn(
+        ({
+          where,
+          include,
+        }: {
+          where: { id?: string; seed?: string; slotIndex?: number };
+          include?: unknown;
+        }) => {
+          const star = findStar(where);
+          return star ? (include ? withRelations(star) : { ...star }) : null;
+        },
+      ),
       create: vi.fn(async ({ data }: { data: Omit<StarRow, 'id'> }) => {
         if (options.failStarCreate) throw p2002();
         const star = { id: STAR_ID, ...data };
         stars.push(star);
         return { ...star };
       }),
-      findMany: vi.fn(({ where, select }: { where?: { ownerAddress?: string }; select?: Record<string, true> } = {}) =>
-        stars
-          .filter((s) => !where?.ownerAddress || s.ownerAddress === where.ownerAddress)
-          .map((s) => (select ? Object.fromEntries(Object.keys(select).map((key) => [key, s[key as keyof StarRow]])) : withRelations(s)))),
+      findMany: vi.fn(
+        ({
+          where,
+          select,
+        }: {
+          where?: { ownerAddress?: string };
+          select?: Record<string, true>;
+        } = {}) =>
+          stars
+            .filter((s) => !where?.ownerAddress || s.ownerAddress === where.ownerAddress)
+            .map((s) =>
+              select
+                ? Object.fromEntries(
+                    Object.keys(select).map((key) => [key, s[key as keyof StarRow]]),
+                  )
+                : withRelations(s),
+            ),
+      ),
     },
     starFusion: {
-      count: vi.fn(({ where }: { where: { planetId: { in: string[] } } }) =>
-        fusions.filter((f) => idIn(where).includes(f.planetId)).length),
-      findUnique: vi.fn(({ where }: { where: { planetId: string } }) =>
-        fusions.find((f) => f.planetId === where.planetId) ?? null),
+      count: vi.fn(
+        ({ where }: { where: { planetId: { in: string[] } } }) =>
+          fusions.filter((f) => idIn(where).includes(f.planetId)).length,
+      ),
+      findUnique: vi.fn(
+        ({ where }: { where: { planetId: string } }) =>
+          fusions.find((f) => f.planetId === where.planetId) ?? null,
+      ),
       createMany: vi.fn(async ({ data }: { data: Array<{ planetId: string; starId: string }> }) => {
         if (options.failFusionCreate) throw p2002();
-        if (options.failFusionCreateRaw) throw Object.assign(new Error('UniqueConstraintViolation'), { cause: { originalCode: '23505' } });
+        if (options.failFusionCreateRaw)
+          throw Object.assign(new Error('UniqueConstraintViolation'), {
+            cause: { originalCode: '23505' },
+          });
         fusions.push(...data);
         return { count: data.length };
       }),
     },
     orbitAssignment: {
-      count: vi.fn(({ where }: { where: { planetId: { in: string[] } } }) =>
-        orbits.filter((o) => o.removedAt === null && idIn(where).includes(o.planetId)).length),
-      findFirst: vi.fn(({ where }: { where: { planetId: string } }) =>
-        orbits.find((o) => o.planetId === where.planetId && o.removedAt === null) ?? null),
+      count: vi.fn(
+        ({ where }: { where: { planetId: { in: string[] } } }) =>
+          orbits.filter((o) => o.removedAt === null && idIn(where).includes(o.planetId)).length,
+      ),
+      findFirst: vi.fn(
+        ({ where }: { where: { planetId: string } }) =>
+          orbits.find((o) => o.planetId === where.planetId && o.removedAt === null) ?? null,
+      ),
       findMany: vi.fn(({ where }: { where: { starId: string; planetId: { not: string } } }) =>
         orbits
-          .filter((o) => o.starId === where.starId && o.removedAt === null && o.planetId !== where.planetId.not)
-          .map((o) => ({ ...o, planet: { planetType: planets.get(o.planetId)?.planetType } }))),
+          .filter(
+            (o) =>
+              o.starId === where.starId &&
+              o.removedAt === null &&
+              o.planetId !== where.planetId.not,
+          )
+          .map((o) => ({ ...o, planet: { planetType: planets.get(o.planetId)?.planetType } })),
+      ),
       update: vi.fn(({ where, data }: { where: { id: string }; data: Partial<OrbitRow> }) =>
-        Object.assign(orbits.find((o) => o.id === where.id) as OrbitRow, data)),
+        Object.assign(orbits.find((o) => o.id === where.id) as OrbitRow, data),
+      ),
       create: vi.fn(async ({ data }: { data: Omit<OrbitRow, 'id' | 'removedAt'> }) => {
         if (options.failOrbitCreate) throw p2002();
         const row = { id: uuid(nextId++), removedAt: null, ...data };
@@ -179,8 +242,16 @@ async function expectStarError(promise: Promise<unknown>, status: number, messag
   if (message) expect((error as StarError).message).toBe(message);
 }
 
-const fuse = (fixture: ReturnType<typeof makePrisma>, overrides: Partial<Parameters<typeof fuseStar>[1]> = {}) =>
-  fuseStar(fixture.prisma, { walletAddress: OWNER.toUpperCase().replace('0X', '0x'), planetIds: [...PLANET_IDS], slotIndex: 12, ...overrides });
+const fuse = (
+  fixture: ReturnType<typeof makePrisma>,
+  overrides: Partial<Parameters<typeof fuseStar>[1]> = {},
+) =>
+  fuseStar(fixture.prisma, {
+    walletAddress: OWNER.toUpperCase().replace('0X', '0x'),
+    planetIds: [...PLANET_IDS],
+    slotIndex: 12,
+    ...overrides,
+  });
 
 describe('fuseStar', () => {
   it('stores the server-derived star and fusions after locking wallet and planets in sorted order', async () => {
@@ -269,6 +340,14 @@ describe('fuseStar', () => {
     await expectStarError(fuse(fixture), 422);
   });
 
+  it('returns 409 for a planet with paid upgrades and writes nothing', async () => {
+    const fixture = makePrisma();
+    (fixture.planets.get(PLANET_IDS[2] as string) as PlanetRow).upgradeLevel = 1;
+    await expectStarError(fuse(fixture), 409, 'Planet has paid upgrades and cannot be fused.');
+    expect(fixture.stars).toHaveLength(0);
+    expect(fixture.fusions).toHaveLength(0);
+  });
+
   it('returns 409 when a planet is already fused into another star', async () => {
     const fixture = makePrisma();
     fixture.addStar({ id: uuid(200), slotIndex: 3 });
@@ -278,13 +357,27 @@ describe('fuseStar', () => {
 
   it('returns 409 when a planet is on an active orbit', async () => {
     const fixture = makePrisma();
-    fixture.orbits.push({ id: uuid(300), planetId: PLANET_IDS[4] as string, starId: uuid(200), orbitIndex: 0, assignedAt: CLOCK, removedAt: null });
+    fixture.orbits.push({
+      id: uuid(300),
+      planetId: PLANET_IDS[4] as string,
+      starId: uuid(200),
+      orbitIndex: 0,
+      assignedAt: CLOCK,
+      removedAt: null,
+    });
     await expectStarError(fuse(fixture), 409, 'Planet is already on an orbit.');
   });
 
   it('ignores removed orbit rows', async () => {
     const fixture = makePrisma();
-    fixture.orbits.push({ id: uuid(300), planetId: PLANET_IDS[4] as string, starId: uuid(200), orbitIndex: 0, assignedAt: CLOCK, removedAt: CLOCK });
+    fixture.orbits.push({
+      id: uuid(300),
+      planetId: PLANET_IDS[4] as string,
+      starId: uuid(200),
+      orbitIndex: 0,
+      assignedAt: CLOCK,
+      removedAt: CLOCK,
+    });
     expect((await fuse(fixture)).created).toBe(true);
   });
 
@@ -296,15 +389,27 @@ describe('fuseStar', () => {
   });
 
   it('maps P2002 on star insert to 409 slot taken', async () => {
-    await expectStarError(fuse(makePrisma({ failStarCreate: true })), 409, 'Galaxy slot is already taken.');
+    await expectStarError(
+      fuse(makePrisma({ failStarCreate: true })),
+      409,
+      'Galaxy slot is already taken.',
+    );
   });
 
   it('maps P2002 on fusion insert to 409 already fused', async () => {
-    await expectStarError(fuse(makePrisma({ failFusionCreate: true })), 409, 'Planet is already fused.');
+    await expectStarError(
+      fuse(makePrisma({ failFusionCreate: true })),
+      409,
+      'Planet is already fused.',
+    );
   });
 
   it('maps the raw 23505 driver error from createMany to 409 already fused', async () => {
-    await expectStarError(fuse(makePrisma({ failFusionCreateRaw: true })), 409, 'Planet is already fused.');
+    await expectStarError(
+      fuse(makePrisma({ failFusionCreateRaw: true })),
+      409,
+      'Planet is already fused.',
+    );
   });
 
   it('does not treat a same-seed star on another slot as an idempotent hit', async () => {
@@ -315,8 +420,17 @@ describe('fuseStar', () => {
 });
 
 describe('setPlanetOrbit', () => {
-  const place = (fixture: ReturnType<typeof makePrisma>, overrides: Partial<Parameters<typeof setPlanetOrbit>[1]> = {}) =>
-    setPlanetOrbit(fixture.prisma, { walletAddress: OWNER, planetId: SPARE_ID, starId: STAR_ID, orbitIndex: 1, ...overrides });
+  const place = (
+    fixture: ReturnType<typeof makePrisma>,
+    overrides: Partial<Parameters<typeof setPlanetOrbit>[1]> = {},
+  ) =>
+    setPlanetOrbit(fixture.prisma, {
+      walletAddress: OWNER,
+      planetId: SPARE_ID,
+      starId: STAR_ID,
+      orbitIndex: 1,
+      ...overrides,
+    });
 
   it('inserts an assignment at the DB clock with the transfer arrival time', async () => {
     const fixture = makePrisma();
@@ -419,14 +533,21 @@ describe('setPlanetOrbit', () => {
   it('returns 422 for an orbit the star class does not have', async () => {
     const fixture = makePrisma();
     fixture.addStar({ starClass: 'red-dwarf' });
-    await expectStarError(place(fixture, { orbitIndex: 4 }), 422);
+    await expectStarError(place(fixture, { orbitIndex: 5 }), 422);
   });
 
   it('returns 409 when the orbit is full', async () => {
     const fixture = makePrisma();
     fixture.addStar();
     for (const id of [uuid(7), uuid(8)]) {
-      fixture.orbits.push({ id: uuid(400 + fixture.orbits.length), planetId: id, starId: STAR_ID, orbitIndex: 1, assignedAt: CLOCK, removedAt: null });
+      fixture.orbits.push({
+        id: uuid(400 + fixture.orbits.length),
+        planetId: id,
+        starId: STAR_ID,
+        orbitIndex: 1,
+        assignedAt: CLOCK,
+        removedAt: null,
+      });
     }
     await expectStarError(place(fixture), 409);
   });
@@ -446,7 +567,13 @@ describe('star reads', () => {
     expect(map.slotCount).toBe(256);
     expect(map.slots).toHaveLength(256);
     expect(map.slots.map((s) => s.slotIndex)).toEqual([...Array(256).keys()]);
-    expect(map.slots[42]?.star).toEqual({ id: STAR_ID, seed: `0x${'ab'.repeat(32)}`, starClass: 'yellow', rarity: 'Common', ownerAddress: OWNER });
+    expect(map.slots[42]?.star).toEqual({
+      id: STAR_ID,
+      seed: `0x${'ab'.repeat(32)}`,
+      starClass: 'yellow',
+      rarity: 'Common',
+      ownerAddress: OWNER,
+    });
     expect(map.slots.filter((s) => s.star)).toHaveLength(1);
   });
 

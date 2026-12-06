@@ -1,4 +1,4 @@
-import { keccak256, stringToHex, type Hex } from 'viem';
+import { type Hex, keccak256, stringToHex } from 'viem';
 import { describe, expect, it } from 'vitest';
 import {
   deriveStar,
@@ -20,7 +20,13 @@ import {
 const seedOf = (label: string): Hex => keccak256(stringToHex(label));
 
 function planet(index: number, rarity = 'Common', planetType = 'rocky', base = 25n): FusionPlanet {
-  return { id: `p${index}`, seed: seedOf(`planet-${index}`), planetType, rarity, baseMineralsPerDay: base };
+  return {
+    id: `p${index}`,
+    seed: seedOf(`planet-${index}`),
+    planetType,
+    rarity,
+    baseMineralsPerDay: base,
+  };
 }
 
 const fivePlanets = (rarity = 'Common', type = 'rocky') =>
@@ -59,32 +65,66 @@ describe('deriveStar', () => {
   });
 
   it('picks the dominant Planet type as affinity', () => {
-    const planets = [planet(0, 'Common', 'volcanic'), planet(1, 'Common', 'VOLCANIC'), ...[2, 3, 4].map((i) => planet(i, 'Common', `t${i}`))];
+    const planets = [
+      planet(0, 'Common', 'volcanic'),
+      planet(1, 'Common', 'VOLCANIC'),
+      ...[2, 3, 4].map((i) => planet(i, 'Common', `t${i}`)),
+    ];
     expect(deriveStar(planets).affinityType).toBe('volcanic');
   });
 
-  it('gives all-Common fusions a small but real Legendary chance', () => {
+  it('crafts the heaviest rarity, with no roll that could be farmed across combinations', () => {
     expect(starRarityOdds(['Common', 'Common', 'Common', 'Common', 'Common'])).toEqual({
       Common: 400,
       Uncommon: 75,
       Epic: 20,
       Legendary: 5,
     });
-    let legendary = 0;
-    for (let run = 0; run < 2_000; run += 1) {
-      const planets = [0, 1, 2, 3, 4].map((index) => planet(run * 10 + index));
-      if (deriveStar(planets).rarity === 'Legendary') legendary += 1;
+    const rarities = new Set<string>();
+    for (let run = 0; run < 200; run += 1) {
+      rarities.add(deriveStar([0, 1, 2, 3, 4].map((index) => planet(run * 10 + index))).rarity);
     }
-    // Expected 1% (20 of 2000); a wide band keeps the test about the odds, not one seed.
-    expect(legendary).toBeGreaterThan(5);
-    expect(legendary).toBeLessThan(45);
+    expect([...rarities]).toEqual(['Common']);
+    const mixed = (list: string[]) =>
+      deriveStar(list.map((rarity, index) => planet(index, rarity))).rarity;
+    // 3 Uncommons + 2 Commons: Common 220 still outweighs Uncommon 210; 4 + 1 tips it (Uncommon 255 vs Common 160).
+    expect(mixed(['Uncommon', 'Uncommon', 'Uncommon', 'Common', 'Common'])).toBe('Common');
+    expect(mixed(['Uncommon', 'Uncommon', 'Uncommon', 'Uncommon', 'Common'])).toBe('Uncommon');
+    // 4 Commons + 1 Legendary: Common 320 vs Legendary 104.
+    expect(mixed(['Common', 'Common', 'Common', 'Common', 'Legendary'])).toBe('Common');
+    // 2 Commons + 3 Legendaries: Common 160 vs Legendary 302.
+    expect(mixed(['Common', 'Common', 'Legendary', 'Legendary', 'Legendary'])).toBe('Legendary');
+  });
+
+  it('picks the strict maximum for every one of the 56 compositions (no ties exist today)', () => {
+    const rarities = ['Common', 'Uncommon', 'Epic', 'Legendary'] as const;
+    const compositions: string[][] = [];
+    const build = (start: number, list: string[]) => {
+      if (list.length === 5) return void compositions.push(list);
+      for (let i = start; i < rarities.length; i += 1) build(i, [...list, rarities[i] as string]);
+    };
+    build(0, []);
+    expect(compositions).toHaveLength(56);
+    for (const list of compositions) {
+      const star = deriveStar(list.map((rarity, index) => planet(index, rarity)));
+      const top = Math.max(...Object.values(star.rarityOdds));
+      expect(Object.values(star.rarityOdds).filter((weight) => weight === top)).toHaveLength(1);
+      expect(star.rarityOdds[star.rarity]).toBe(top);
+    }
   });
 });
 
 describe('star class', () => {
   it('maps mass to class at the documented thresholds', () => {
     expect([5, 7, 8, 12, 13, 20, 21, 42].map(starClassForMass)).toEqual([
-      'red-dwarf', 'red-dwarf', 'yellow', 'yellow', 'white', 'white', 'blue-giant', 'blue-giant',
+      'red-dwarf',
+      'red-dwarf',
+      'yellow',
+      'yellow',
+      'white',
+      'white',
+      'blue-giant',
+      'blue-giant',
     ]);
   });
 });
@@ -92,7 +132,10 @@ describe('star class', () => {
 describe('groupForBulkFusion', () => {
   it('chunks in order and leaves the remainder free', () => {
     expect(groupForBulkFusion([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])).toEqual({
-      groups: [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]],
+      groups: [
+        [1, 2, 3, 4, 5],
+        [6, 7, 8, 9, 10],
+      ],
       remainder: [11, 12],
     });
     expect(groupForBulkFusion([1, 2])).toEqual({ groups: [], remainder: [1, 2] });
@@ -108,7 +151,7 @@ describe('zones', () => {
     expect(zoneBonusBps('desert', 'warm')).toBe(1_500);
     expect(zoneBonusBps('Gas-Giant', 'frozen')).toBe(500);
     expect(zoneBonusBps('Gas Giant', 'cold')).toBe(1_500);
-    expect(zoneBonusBps('rocky', 'frozen')).toBe(250);
+    expect(zoneBonusBps('rocky', 'frozen')).toBe(750);
   });
 
   it('scales Galaxy Pulse by stellar wind, truncating toward zero', () => {
@@ -123,7 +166,9 @@ describe('planet spin', () => {
   it('is seed-deterministic and spreads across all three spins', () => {
     const seed = seedOf('planet-0');
     expect(planetSpin(seed)).toBe(planetSpin(seed.toUpperCase() as Hex));
-    const seen = new Set(Array.from({ length: 60 }, (_, index) => planetSpin(seedOf(`spin-${index}`))));
+    const seen = new Set(
+      Array.from({ length: 60 }, (_, index) => planetSpin(seedOf(`spin-${index}`))),
+    );
     expect([...seen].sort()).toEqual([...PLANET_SPINS].sort());
   });
 
@@ -153,17 +198,37 @@ describe('planet spin', () => {
 describe('star systems', () => {
   it('enforces orbit existence, capacity and uniqueness', () => {
     const base = { starClass: 'red-dwarf' as const, affinityType: 'rocky' };
-    expect(() => validateStarSystem({ ...base, placements: [{ planetId: 'a', planetType: 'rocky', orbitIndex: 4 }] })).toThrow('does not exist');
     expect(() =>
       validateStarSystem({
         ...base,
-        placements: ['a', 'b', 'c'].map((planetId) => ({ planetId, planetType: 'rocky', orbitIndex: 0 })),
+        placements: [{ planetId: 'a', planetType: 'rocky', orbitIndex: 5 }],
+      }),
+    ).toThrow('does not exist');
+    expect(STAR_ORBIT_ZONES['red-dwarf']).toEqual([
+      'warm',
+      'temperate',
+      'cold',
+      'frozen',
+      'frozen',
+    ]);
+    expect(() =>
+      validateStarSystem({
+        ...base,
+        placements: ['a', 'b', 'c'].map((planetId) => ({
+          planetId,
+          planetType: 'rocky',
+          orbitIndex: 0,
+        })),
       }),
     ).toThrow('full');
     expect(() =>
       validateStarSystem({
         ...base,
-        placements: [0, 1].map((orbitIndex) => ({ planetId: 'a', planetType: 'rocky', orbitIndex })),
+        placements: [0, 1].map((orbitIndex) => ({
+          planetId: 'a',
+          planetType: 'rocky',
+          orbitIndex,
+        })),
       }),
     ).toThrow('twice');
   });
@@ -179,25 +244,35 @@ describe('star systems', () => {
         { planetId: 'gaia', planetType: 'gaia', orbitIndex: 2 },
         { planetId: 'ocean', planetType: 'oceanic', orbitIndex: 2 },
         { planetId: 'gas', planetType: 'gas-giant', orbitIndex: 3 },
+        { planetId: 'v-out', planetType: 'volcanic', orbitIndex: 4 },
       ],
     });
-    expect(synergies.get('v1')?.kinds).toEqual(['trojans']);
+    // Tidal heating needs the gas giant on any outer orbit, not just the next one.
+    expect(synergies.get('v1')?.kinds).toEqual(['trojans', 'tidalHeating']);
+    expect(synergies.get('v-out')?.kinds).toEqual([]);
     expect(synergies.get('gaia')?.kinds).toEqual(['jupiterShield', 'cradleOfLife']);
     expect(synergies.get('gaia')?.bps).toBe(800);
     expect(synergies.get('gas')?.kinds).toEqual([]);
   });
 
   it('adds tidal heating, resonance chain and affinity, capped at 1500', () => {
+    // Red dwarf: warm, temperate, cold, frozen, frozen; every orbit holds two Planets.
+    const full = [
+      { planetId: 'r0', planetType: 'rocky', orbitIndex: 0 },
+      { planetId: 'd0', planetType: 'desert', orbitIndex: 0 },
+      { planetId: 'v1', planetType: 'volcanic', orbitIndex: 1 },
+      { planetId: 'v2', planetType: 'volcanic', orbitIndex: 1 },
+      { planetId: 'gas', planetType: 'gas-giant', orbitIndex: 2 },
+      { planetId: 'gas2', planetType: 'gas-giant', orbitIndex: 2 },
+      { planetId: 'n3', planetType: 'nebula', orbitIndex: 3 },
+      { planetId: 'n3b', planetType: 'void', orbitIndex: 3 },
+      { planetId: 'n4', planetType: 'nebula', orbitIndex: 4 },
+      { planetId: 'n4b', planetType: 'void', orbitIndex: 4 },
+    ];
     const synergies = orbitSynergies({
       starClass: 'red-dwarf',
       affinityType: 'volcanic',
-      placements: [
-        { planetId: 'v1', planetType: 'volcanic', orbitIndex: 1 },
-        { planetId: 'v2', planetType: 'volcanic', orbitIndex: 1 },
-        { planetId: 'gas', planetType: 'gas-giant', orbitIndex: 2 },
-        { planetId: 'r0', planetType: 'rocky', orbitIndex: 0 },
-        { planetId: 'n3', planetType: 'nebula', orbitIndex: 3 },
-      ],
+      placements: full,
     });
     // trojans 400 + tidal 500 + resonance 300 + affinity 500 = 1700 → capped.
     expect(synergies.get('v1')).toEqual({
@@ -205,6 +280,13 @@ describe('star systems', () => {
       bps: 1_500,
     });
     expect(synergies.get('r0')?.kinds).toEqual(['jupiterShield', 'resonanceChain']);
+    // One empty seat breaks the chain even though every orbit is still occupied.
+    const gapped = orbitSynergies({
+      starClass: 'red-dwarf',
+      affinityType: 'volcanic',
+      placements: full.slice(0, -1),
+    });
+    expect(gapped.get('r0')?.kinds).toEqual(['jupiterShield']);
   });
 
   it('pays nothing during the Hohmann transfer, then the full breakdown', () => {
@@ -214,8 +296,22 @@ describe('star systems', () => {
       placements: [{ planetId: 'v', planetType: 'volcanic', orbitIndex: 0 }],
     };
     const assignedAt = new Date('2026-12-06T00:00:00.000Z');
-    expect(planetStarBonus({ system, planetId: 'v', assignedAt, at: new Date('2026-12-06T11:59:59.999Z') }).totalBps).toBe(0);
-    expect(planetStarBonus({ system, planetId: 'v', assignedAt, at: new Date('2026-12-06T12:00:00.000Z') })).toEqual({
+    expect(
+      planetStarBonus({
+        system,
+        planetId: 'v',
+        assignedAt,
+        at: new Date('2026-12-06T11:59:59.999Z'),
+      }).totalBps,
+    ).toBe(0);
+    expect(
+      planetStarBonus({
+        system,
+        planetId: 'v',
+        assignedAt,
+        at: new Date('2026-12-06T12:00:00.000Z'),
+      }),
+    ).toEqual({
       inTransfer: false,
       zone: 'hot',
       luminosityBps: 500,
@@ -227,9 +323,24 @@ describe('star systems', () => {
   });
 
   it('gives every class at least four orbits and every non-rocky type a home somewhere', () => {
-    for (const zones of Object.values(STAR_ORBIT_ZONES)) expect(zones.length).toBeGreaterThanOrEqual(4);
-    for (const type of ['volcanic', 'desert', 'toxic', 'triplex', 'gaia', 'oceanic', 'gas-giant', 'nebula', 'void']) {
-      const best = Math.max(...Object.values(STAR_ORBIT_ZONES).flat().map((zone) => zoneBonusBps(type, zone)));
+    for (const zones of Object.values(STAR_ORBIT_ZONES))
+      expect(zones.length).toBeGreaterThanOrEqual(4);
+    for (const type of [
+      'volcanic',
+      'desert',
+      'toxic',
+      'triplex',
+      'gaia',
+      'oceanic',
+      'gas-giant',
+      'nebula',
+      'void',
+    ]) {
+      const best = Math.max(
+        ...Object.values(STAR_ORBIT_ZONES)
+          .flat()
+          .map((zone) => zoneBonusBps(type, zone)),
+      );
       expect(best).toBe(1_500);
     }
   });
