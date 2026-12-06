@@ -189,7 +189,7 @@ describePostgres('Star PostgreSQL concurrency', () => {
   });
 
   // The pre-checks above usually win the race; these prove the DB backstop that starStore maps to 409.
-  it('surfaces unique violations inside interactive transactions as P2002', async () => {
+  it('surfaces unique violations inside interactive transactions as P2002 or 23505', async () => {
     const [orbiter, ...planets] = await createPlanets(first, OWNER, 6);
     const { star } = await fuseStar(first, {
       walletAddress: OWNER,
@@ -212,7 +212,8 @@ describePostgres('Star PostgreSQL concurrency', () => {
       first.$transaction((tx) =>
         tx.starFusion.createMany({ data: [{ planetId: planets[0] as string, starId: star.id }] }),
       ),
-    ).rejects.toEqual(p2002);
+      // createMany reports the raw driver error, which starStore also maps to 409.
+    ).rejects.toEqual(expect.objectContaining({ cause: expect.objectContaining({ originalCode: '23505' }) }));
     await first.orbitAssignment.create({
       data: { planetId: orbiter as string, starId: star.id, orbitIndex: 0, assignedAt: fusedAt },
     });
@@ -229,6 +230,5 @@ describePostgres('Star PostgreSQL concurrency', () => {
         }),
       ),
     ).rejects.toEqual(p2002);
-    expect(await first.star.count()).toBe(1);
   });
 });

@@ -57,8 +57,12 @@ export type GalaxyMapSlot = {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID_PATTERN.test(value);
 const normalizeOwner = (address: string) => address.toLowerCase();
-const isUniqueConstraintError = (error: unknown) =>
-  Boolean(error && typeof error === 'object' && (error as { code?: unknown }).code === 'P2002');
+// createMany through PrismaPg surfaces the conflict as a raw DriverAdapterError (cause.originalCode 23505), not P2002.
+const isUniqueConstraintError = (error: unknown) => {
+  if (!error || typeof error !== 'object') return false;
+  const { code, cause } = error as { code?: unknown; cause?: { originalCode?: unknown } };
+  return code === 'P2002' || cause?.originalCode === '23505';
+};
 
 async function uniqueOr409<T>(write: Promise<T>, message: string): Promise<T> {
   try {

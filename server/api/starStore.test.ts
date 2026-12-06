@@ -51,7 +51,7 @@ function makePlanet(id: string, index: number, overrides: Partial<PlanetRow> = {
 
 const p2002 = () => Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
 
-function makePrisma(options: { clock?: Date; failStarCreate?: boolean; failFusionCreate?: boolean; failOrbitCreate?: boolean } = {}) {
+function makePrisma(options: { clock?: Date; failStarCreate?: boolean; failFusionCreate?: boolean; failFusionCreateRaw?: boolean; failOrbitCreate?: boolean } = {}) {
   const planets = new Map<string, PlanetRow>();
   [...PLANET_IDS, SPARE_ID].forEach((id, index) => planets.set(id, makePlanet(id, index)));
   const stars: StarRow[] = [];
@@ -111,6 +111,7 @@ function makePrisma(options: { clock?: Date; failStarCreate?: boolean; failFusio
         fusions.find((f) => f.planetId === where.planetId) ?? null),
       createMany: vi.fn(async ({ data }: { data: Array<{ planetId: string; starId: string }> }) => {
         if (options.failFusionCreate) throw p2002();
+        if (options.failFusionCreateRaw) throw Object.assign(new Error('UniqueConstraintViolation'), { cause: { originalCode: '23505' } });
         fusions.push(...data);
         return { count: data.length };
       }),
@@ -298,6 +299,10 @@ describe('fuseStar', () => {
 
   it('maps P2002 on fusion insert to 409 already fused', async () => {
     await expectStarError(fuse(makePrisma({ failFusionCreate: true })), 409, 'Planet is already fused.');
+  });
+
+  it('maps the raw 23505 driver error from createMany to 409 already fused', async () => {
+    await expectStarError(fuse(makePrisma({ failFusionCreateRaw: true })), 409, 'Planet is already fused.');
   });
 
   it('does not treat a same-seed star on another slot as an idempotent hit', async () => {
