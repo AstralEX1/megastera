@@ -401,6 +401,14 @@ describe('setPlanetOrbit', () => {
     await expectStarError(place(fixture), 409);
   });
 
+  it('returns 422 for a planet that is not READY', async () => {
+    const fixture = makePrisma();
+    fixture.addStar();
+    (fixture.planets.get(SPARE_ID) as PlanetRow).status = 'FAILED';
+    await expectStarError(place(fixture), 422, 'Planet is not ready.');
+    expect(fixture.tx.orbitAssignment.create).not.toHaveBeenCalled();
+  });
+
   it('returns 422 for an orbit the star class does not have', async () => {
     const fixture = makePrisma();
     fixture.addStar({ starClass: 'red-dwarf' });

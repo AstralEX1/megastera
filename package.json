@@ -22,6 +22,7 @@
     "typecheck": "tsc -b --noEmit && tsc -p tsconfig.vercel.json --noEmit",
     "typecheck:vercel": "tsc -p tsconfig.vercel.json --noEmit",
     "test": "vitest run --passWithNoTests",
+    "test:stars:postgres": "MINERAL_ECONOMY_REQUIRE_POSTGRES=1 vitest run server/api/starConcurrency.postgres.test.ts",
     "lint": "biome lint",
     "format": "biome format --write",
     "check": "biome check",

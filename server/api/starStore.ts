@@ -220,6 +220,7 @@ export async function setPlanetOrbit(
     if (normalizeOwner(planet.ownerAddress) !== owner) {
       throw new StarError(403, 'Authenticated wallet does not own this Planet.');
     }
+    if (planet.status !== 'READY') throw new StarError(422, 'Planet is not ready.');
     if (await tx.starFusion.findUnique({ where: { planetId } })) {
       throw new StarError(409, 'Planet is fused into a Star.');
     }
