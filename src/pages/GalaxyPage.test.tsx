@@ -28,10 +28,10 @@ describe('Galaxy page', () => {
     const { container } = render(<GalaxyPage />);
 
     expect(screen.getByRole('heading', { name: 'Galaxy' })).toBeInTheDocument();
-    expect(screen.getByText(/Demo system/)).toBeInTheDocument();
+    expect(screen.getByText('Demo')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Star system' })).toBeInTheDocument();
     expect(screen.getAllByTestId('star-fallback').length).toBeGreaterThan(0);
-    expect(container.querySelector('canvas')).toBeNull();
+    expect(container.querySelector('[data-star-canvas="webgl"]')).toBeNull();
     expect(screen.getByRole('button', { name: /Yellow star|Red dwarf|White star|Blue giant/ })).toBeInTheDocument();
   });
 
@@ -41,12 +41,12 @@ describe('Galaxy page', () => {
     const before = within(system).getByRole('heading', { name: /In orbit/ }).textContent;
 
     fireEvent.click(within(system).getByRole('button', { name: /Thalassa/ }));
-    expect(within(system).getByText(/Placing/)).toHaveTextContent('Thalassa');
+    expect(within(system).getByText(/Placing/).parentElement).toHaveTextContent('Placing Thalassa');
     const orbit = within(system)
       .getAllByRole('button', { name: /^Orbit \d/ })
       .find((button) => !button.hasAttribute('disabled'));
     expect(orbit).toBeDefined();
-    expect(orbit).toHaveTextContent(/Zone [+-]\d/);
+    expect(orbit).toHaveAccessibleName(/Orbit \d, \w+, [+-]\d/);
     fireEvent.click(orbit as HTMLElement);
 
     expect(within(system).getByRole('heading', { name: /In orbit/ }).textContent).not.toBe(before);
@@ -59,14 +59,14 @@ describe('Galaxy page', () => {
     const picks = within(forge).getAllByRole('button', { pressed: false });
     for (const button of picks.slice(0, 5)) fireEvent.click(button);
 
-    expect(within(forge).getByText('5/5 selected')).toBeInTheDocument();
+    expect(within(forge).getByRole('status', { name: '5 of 5 selected' })).toBeInTheDocument();
     expect(within(forge).getByRole('list', { name: 'Rarity odds' })).toBeInTheDocument();
-    expect(within(forge).getByText('Core output')).toBeInTheDocument();
+    expect(within(forge).getByTitle('Core output per day')).toBeInTheDocument();
     fireEvent.click(within(forge).getByRole('button', { name: 'Fuse' }));
 
-    expect(screen.getByText(/System 2 of 2/)).toBeInTheDocument();
-    expect(screen.getByText('Galaxy map · 2 stars')).toBeInTheDocument();
+    expect(screen.getByText('System 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Galaxy map, 2 stars')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(screen.getByText(/System 1 of 2/)).toBeInTheDocument();
+    expect(screen.getByText('System 1 of 2')).toBeInTheDocument();
   });
 });

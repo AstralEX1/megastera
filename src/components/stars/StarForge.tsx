@@ -1,3 +1,8 @@
+import { DiamondGem } from 'pixelarticons/react/DiamondGem.js';
+import { GitMerge } from 'pixelarticons/react/GitMerge.js';
+import { Sparkles } from 'pixelarticons/react/Sparkles.js';
+import { Star } from 'pixelarticons/react/Star.js';
+import { Zap } from 'pixelarticons/react/Zap.js';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/common/Button';
 import { formatMinerals } from '@/lib/minerals';
@@ -10,7 +15,9 @@ import {
 } from '@/lib/starSystems';
 import { PLANETS_PER_STAR, STAR_RARITIES } from '../../../shared/stars';
 import { PlanetSprite } from './PlanetSprite';
+import { SpaceBackdrop } from './SpaceBackdrop';
 import { StarCanvas } from './StarCanvas';
+import { Stat } from './StarUi';
 import { CLASS_COLOR, CLASS_LABEL, RARITY_COLOR, typeLabel } from './starLabels';
 
 const ODDS_TOTAL = PLANETS_PER_STAR * 100;
@@ -18,9 +25,9 @@ const ODDS_TOTAL = PLANETS_PER_STAR * 100;
 function OutputDelta({ preview }: { preview: FusionPreview }) {
   const delta = preview.coreMicros - preview.planetsMicros;
   return (
-    <span className={delta >= 0n ? 'text-[var(--success)]' : 'text-[var(--warning)]'}>
+    <span className={delta >= 0n ? 'text-[var(--success)]' : 'text-[var(--warning)]'} title="Change vs. the planets now">
       {delta >= 0n ? '+' : '−'}
-      {formatMinerals(delta >= 0n ? delta : -delta)}/day
+      {formatMinerals(delta >= 0n ? delta : -delta)}
     </span>
   );
 }
@@ -36,6 +43,7 @@ export function StarForge({
   const live = selected.filter((id) => free.some((planet) => planet.id === id));
   const preview = forgePreview(free, live);
   const bulk = useMemo(() => bulkFusionPreview(free), [free]);
+  const picked = live.flatMap((id) => free.filter((planet) => planet.id === id));
 
   const fuse = (groups: string[][]) => {
     onFuse(groups);
@@ -44,20 +52,31 @@ export function StarForge({
 
   return (
     <section className="card" aria-label="Star forge">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
-        <div>
-          <p className="telemetry text-[var(--text-secondary)]">Star forge</p>
-          <h2 className="font-hud text-lg font-semibold text-[var(--text-primary)]">Fuse 5 planets into a star</h2>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+        <h2 className="flex items-center gap-2 font-hud text-lg font-semibold text-[var(--text-primary)]">
+          <GitMerge className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
+          Star forge
+        </h2>
+        <div className="flex items-center gap-1" role="status" aria-label={`${live.length} of ${PLANETS_PER_STAR} selected`}>
+          {Array.from({ length: PLANETS_PER_STAR }, (_, slot) => {
+            const planet = picked[slot];
+            return (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed-size slot row
+                key={slot}
+                className={`grid h-8 w-8 place-items-center rounded-full border ${planet ? 'border-[var(--accent)]/60' : 'border-dashed border-[var(--border-strong)]'}`}
+              >
+                {planet && <PlanetSprite planet={planet} className="h-8 w-8" />}
+              </span>
+            );
+          })}
         </div>
-        <p className="telemetry text-[var(--text-secondary)]" aria-live="polite">
-          {live.length}/{PLANETS_PER_STAR} selected
-        </p>
       </header>
 
       <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div>
           {free.length === 0 ? (
-            <p className="text-sm text-[var(--text-secondary)]">No free planets to fuse.</p>
+            <p className="text-sm text-[var(--text-secondary)]">No free planets.</p>
           ) : (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
               {free.map((planet) => {
@@ -68,19 +87,24 @@ export function StarForge({
                     <button
                       type="button"
                       aria-pressed={on}
+                      aria-label={`${planet.name}, ${typeLabel(planet.planetType)}, ${planet.rarity}`}
                       disabled={blocked}
                       onClick={() => setSelected(toggleForgeSelection(live, planet.id))}
                       className={`flex w-full items-center gap-2 rounded-lg border p-2 text-left text-xs transition-[border-color,background-color,transform] duration-150 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${
                         on ? 'border-[var(--accent)] bg-[var(--surface-hover)]' : 'border-[var(--border)] hover:border-[var(--border-strong)]'
                       }`}
                     >
-                      <PlanetSprite planet={planet} className="h-9 w-9 shrink-0" />
+                      <PlanetSprite planet={planet} animate={on} className="h-11 w-11 shrink-0" />
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold text-[var(--text-primary)]">{planet.name}</span>
-                        <span className="block text-[var(--text-secondary)]">
-                          {typeLabel(planet.planetType)} · {planet.rarity}
+                        <span className="flex items-center gap-1 truncate font-semibold text-[var(--text-primary)]">
+                          <DiamondGem className="h-3 w-3 shrink-0" style={{ color: RARITY_COLOR[planet.rarity as keyof typeof RARITY_COLOR] }} aria-hidden="true" />
+                          {planet.name}
                         </span>
-                        <span className="block text-[var(--text-secondary)]">{planet.baseMineralsPerDay.toString()}/day</span>
+                        <span className="block text-[var(--text-secondary)]">{typeLabel(planet.planetType)}</span>
+                        <span className="flex items-center gap-0.5 text-[var(--text-secondary)]">
+                          <Zap className="h-3 w-3" aria-hidden="true" />
+                          {planet.baseMineralsPerDay.toString()}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -90,43 +114,34 @@ export function StarForge({
           )}
         </div>
 
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
+        <div className="relative overflow-hidden rounded-xl border border-[var(--border)] p-3">
+          <SpaceBackdrop seed={preview?.star.seed ?? '0x5eed'} glow={preview ? CLASS_COLOR[preview.star.starClass] : undefined} />
           {preview ? (
-            <div key={preview.star.seed} className="star-pop space-y-3">
+            <div key={preview.star.seed} className="star-pop relative space-y-3">
               <StarCanvas
                 seed={preview.star.seed}
                 starClass={preview.star.starClass}
                 rarity={preview.star.rarity}
                 className="mx-auto w-40"
               />
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
-                <dt className="text-[var(--text-secondary)]">Class</dt>
-                <dd className="text-right text-[var(--text-primary)]">{CLASS_LABEL[preview.star.starClass]}</dd>
-                <dt className="text-[var(--text-secondary)]">Rarity</dt>
-                <dd className="text-right" style={{ color: RARITY_COLOR[preview.star.rarity] }}>
-                  {preview.star.rarity}
-                </dd>
-                <dt className="text-[var(--text-secondary)]">Affinity</dt>
-                <dd className="text-right text-[var(--text-primary)]">{typeLabel(preview.star.affinityType)}</dd>
-                <dt className="text-[var(--text-secondary)]">Planets now</dt>
-                <dd className="text-right text-[var(--text-primary)]">{formatMinerals(preview.planetsMicros)}/day</dd>
-                <dt className="text-[var(--text-secondary)]">Core output</dt>
-                <dd className="text-right font-semibold text-[var(--text-primary)]">
-                  {formatMinerals(preview.coreMicros)}/day
-                </dd>
-                <dt className="text-[var(--text-secondary)]">Change</dt>
-                <dd className="text-right">
-                  <OutputDelta preview={preview} />
-                </dd>
-              </dl>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                <Stat icon={Star} label="Class" color={CLASS_COLOR[preview.star.starClass]}>
+                  {CLASS_LABEL[preview.star.starClass]}
+                </Stat>
+                <Stat icon={Sparkles} label="Affinity">
+                  {typeLabel(preview.star.affinityType)}
+                </Stat>
+                <Stat icon={Zap} label="Core output per day">
+                  <strong>{formatMinerals(preview.coreMicros)}</strong>/d <OutputDelta preview={preview} />
+                </Stat>
+              </div>
               <div>
-                <p className="telemetry mb-1 text-[var(--text-secondary)]">Rarity odds</p>
                 <ul className="space-y-1" aria-label="Rarity odds">
                   {STAR_RARITIES.map((rarity) => {
                     const pct = (preview.star.rarityOdds[rarity] / ODDS_TOTAL) * 100;
                     return (
-                      <li key={rarity} className="grid grid-cols-[72px_1fr_44px] items-center gap-2 text-xs">
-                        <span style={{ color: RARITY_COLOR[rarity] }}>{rarity}</span>
+                      <li key={rarity} className="grid grid-cols-[16px_1fr_44px] items-center gap-2 text-xs" title={rarity}>
+                        <DiamondGem className="h-3.5 w-3.5" style={{ color: RARITY_COLOR[rarity] }} aria-label={rarity} role="img" />
                         <span className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
                           <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: RARITY_COLOR[rarity] }} />
                         </span>
@@ -136,14 +151,18 @@ export function StarForge({
                   })}
                 </ul>
               </div>
-              <Button className="w-full" onClick={() => fuse([preview.planets.map((planet) => planet.id)])}>
+              <Button
+                className="flex w-full items-center justify-center gap-2"
+                aria-label="Fuse"
+                onClick={() => fuse([preview.planets.map((planet) => planet.id)])}
+              >
+                <GitMerge className="h-4 w-4" aria-hidden="true" />
                 Fuse
               </Button>
             </div>
           ) : (
-            <div className="grid min-h-48 place-items-center text-center text-sm text-[var(--text-secondary)]">
-              Pick {PLANETS_PER_STAR - live.length} more planet{PLANETS_PER_STAR - live.length === 1 ? '' : 's'} to
-              preview the star.
+            <div className="relative grid min-h-48 place-items-center text-[var(--text-secondary)]">
+              <GitMerge className="h-10 w-10 opacity-40" aria-label={`Pick ${PLANETS_PER_STAR - live.length} more`} role="img" />
             </div>
           )}
         </div>
@@ -151,34 +170,33 @@ export function StarForge({
 
       {bulk.groups.length > 0 && (
         <div className="border-t border-[var(--border)] p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-[var(--text-secondary)]">
-              Fuse all: {bulk.groups.length} star{bulk.groups.length === 1 ? '' : 's'} in collection order
-              {bulk.remainder.length > 0 && `, ${bulk.remainder.length} planet(s) stay free`}
-            </p>
-            <Button variant="secondary" size="sm" onClick={() => fuse(bulk.groups.map((group) => group.planets.map((planet) => planet.id)))}>
-              Fuse all ({bulk.groups.length})
+          <div className="mb-3 flex justify-end">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="flex items-center gap-2"
+              title={bulk.remainder.length > 0 ? `${bulk.remainder.length} planet(s) stay free` : undefined}
+              onClick={() => fuse(bulk.groups.map((group) => group.planets.map((planet) => planet.id)))}
+            >
+              <GitMerge className="h-4 w-4" aria-hidden="true" />
+              Fuse all ×{bulk.groups.length}
             </Button>
           </div>
           <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label="Fuse all preview">
             {bulk.groups.map((group) => (
               <li key={group.star.seed} className="flex items-center gap-3 rounded-lg border border-[var(--border)] p-2 text-xs">
-                <span
-                  aria-hidden="true"
-                  className="h-3 w-3 shrink-0 rounded-full"
-                  style={{ background: CLASS_COLOR[group.star.starClass], boxShadow: `0 0 8px ${CLASS_COLOR[group.star.starClass]}` }}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[var(--text-primary)]">
-                    {CLASS_LABEL[group.star.starClass]} ·{' '}
-                    <span style={{ color: RARITY_COLOR[group.star.rarity] }}>{group.star.rarity}</span>
-                  </span>
-                  <span className="block truncate text-[var(--text-secondary)]">
-                    {group.planets.map((planet) => planet.name).join(', ')}
-                  </span>
+                <Star className="h-5 w-5 shrink-0" style={{ color: CLASS_COLOR[group.star.starClass] }} aria-label={CLASS_LABEL[group.star.starClass]} role="img" />
+                <DiamondGem className="h-3.5 w-3.5 shrink-0" style={{ color: RARITY_COLOR[group.star.rarity] }} aria-label={group.star.rarity} role="img" />
+                <span className="flex min-w-0 flex-1 -space-x-1.5">
+                  {group.planets.map((planet) => (
+                    <PlanetSprite key={planet.id} planet={planet} className="h-7 w-7" />
+                  ))}
                 </span>
                 <span className="text-right">
-                  <span className="block text-[var(--text-primary)]">{formatMinerals(group.coreMicros)}/day</span>
+                  <span className="flex items-center justify-end gap-0.5 text-[var(--text-primary)]">
+                    <Zap className="h-3 w-3" aria-hidden="true" />
+                    {formatMinerals(group.coreMicros)}
+                  </span>
                   <OutputDelta preview={group} />
                 </span>
               </li>

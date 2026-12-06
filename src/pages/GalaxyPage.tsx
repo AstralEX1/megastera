@@ -94,8 +94,11 @@ export function GalaxyPage() {
           <h1 className="font-hud text-2xl font-semibold text-[var(--text-primary)]">Galaxy</h1>
         </div>
         {demo && (
-          <p className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]">
-            Demo system · {address ? 'no planets in this wallet yet' : 'connect a wallet to use your planets'}
+          <p
+            className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]"
+            title={address ? 'No planets in this wallet yet' : 'Connect a wallet to use your planets'}
+          >
+            Demo
           </p>
         )}
       </header>

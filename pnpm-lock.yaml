@@ -50,6 +50,9 @@ importers:
       pg:
         specifier: ^8.22.0
         version: 8.22.0
+      pixelarticons:
+        specifier: 2.4.2
+        version: 2.4.2(react@19.2.5)
       postprocessing:
         specifier: 6.39.4
         version: 6.39.4(three@0.180.0)
@@ -3450,6 +3453,12 @@ packages:
   pirates@4.0.7:
     resolution: {integrity: sha512-TfySrs/5nm8fQJDcBDuUng3VOUKsd7S+zqvbOTiGXHfxX4wK31ard+hoNuvkicM/2YFzlpDgABOevKSsB4G/FA==}
     engines: {node: '>= 6'}
+
+  pixelarticons@2.4.2:
+    resolution: {integrity: sha512-BZKSU5ckLuioZCzES4fEmdQfnI8XEiQlHljdIVk+N6+KH7vTBQJNtMs+V0LQF7nC7cZbKT0qBXFOsT35sl8uhg==}
+    hasBin: true
+    peerDependencies:
+      react: '>=16'
 
   pkg-types@2.3.1:
     resolution: {integrity: sha512-y+ichcgc2LrADuhLNAx8DFjVfgz91pRxfZdI3UDhxHvcVEZsenLO+7XaU5vOp0u/7V/wZ+plyuQxtrDlZJ+yeg==}
@@ -8665,6 +8674,10 @@ snapshots:
       thread-stream: 0.15.2
 
   pirates@4.0.7: {}
+
+  pixelarticons@2.4.2(react@19.2.5):
+    dependencies:
+      react: 19.2.5
 
   pkg-types@2.3.1:
     dependencies:

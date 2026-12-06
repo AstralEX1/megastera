@@ -20,7 +20,7 @@ export type { TerrainNoiseSample, TerrainNoiseSampler } from './noise.js';
 export { createTerrainNoiseSampler } from './noise.js';
 export { derivePlanetPreview, derivePlanetPreviewForType } from './preview.js';
 export { DeterministicRandom } from './random.js';
-export { renderPlanetFrame } from './render.js';
+export { createPlanetScene, renderPlanetFrame, renderPlanetSceneFrame } from './render.js';
 export {
   GENERATOR_CONFIG,
   getPaletteProfile,

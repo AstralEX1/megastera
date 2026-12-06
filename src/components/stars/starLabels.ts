@@ -1,4 +1,18 @@
+import { AudioWaveform } from 'pixelarticons/react/AudioWaveform.js';
+import { CloudSun } from 'pixelarticons/react/CloudSun.js';
+import { Fire } from 'pixelarticons/react/Fire.js';
+import { Heart } from 'pixelarticons/react/Heart.js';
+import { Link } from 'pixelarticons/react/Link.js';
+import { Shield } from 'pixelarticons/react/Shield.js';
+import { Snowflake } from 'pixelarticons/react/Snowflake.js';
+import { SnowflakeSolid } from 'pixelarticons/react/SnowflakeSolid.js';
+import { Sparkles } from 'pixelarticons/react/Sparkles.js';
+import { Sun } from 'pixelarticons/react/Sun.js';
+import { Zap } from 'pixelarticons/react/Zap.js';
+import type { ComponentType, SVGProps } from 'react';
 import type { OrbitZone, StarClass, StarRarity, SynergyKind } from '../../../shared/stars';
+
+export type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 export const CLASS_LABEL: Record<StarClass, string> = {
   'red-dwarf': 'Red dwarf',
@@ -20,6 +34,23 @@ export const ZONE_COLOR: Record<OrbitZone, string> = {
   temperate: '#50d2a0',
   cold: '#6fb7ff',
   frozen: '#b9d4ff',
+};
+
+export const ZONE_ICON: Record<OrbitZone, Icon> = {
+  hot: Fire,
+  warm: Sun,
+  temperate: CloudSun,
+  cold: Snowflake,
+  frozen: SnowflakeSolid,
+};
+
+export const SYNERGY_ICON: Record<SynergyKind, Icon> = {
+  trojans: Link,
+  jupiterShield: Shield,
+  tidalHeating: Zap,
+  cradleOfLife: Heart,
+  resonanceChain: AudioWaveform,
+  affinity: Sparkles,
 };
 
 export const RARITY_COLOR: Record<StarRarity, string> = {

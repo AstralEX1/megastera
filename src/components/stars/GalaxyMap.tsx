@@ -1,4 +1,6 @@
+import { Star } from 'pixelarticons/react/Star.js';
 import { type OwnedSystem, starPosition } from '@/lib/starSystems';
+import { SpaceBackdrop } from './SpaceBackdrop';
 import { CLASS_COLOR, CLASS_LABEL } from './starLabels';
 
 /** The wallet's Stars as dots; position comes from the Star seed, colour from its class. */
@@ -12,13 +14,13 @@ export function GalaxyMap({
   onSelect: (index: number) => void;
 }) {
   return (
-    <section className="card relative h-40 overflow-hidden space-shell" aria-label="Galaxy map">
-      <p className="telemetry absolute left-4 top-3 text-[var(--text-secondary)]">Galaxy map · {systems.length} stars</p>
-      {systems.length === 0 && (
-        <p className="absolute inset-0 grid place-items-center text-sm text-[var(--text-secondary)]">
-          No stars yet. Fuse five planets in the forge below.
-        </p>
-      )}
+    <section className="card relative h-40 overflow-hidden" aria-label="Galaxy map">
+      <SpaceBackdrop seed="0x6a1a7" />
+      <p className="absolute left-4 top-3 flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+        <Star className="h-4 w-4" aria-hidden="true" />
+        <span className="sr-only">Galaxy map, {systems.length} stars</span>
+        <span aria-hidden="true">{systems.length}</span>
+      </p>
       {systems.map(({ star }, index) => {
         const { x, y } = starPosition(star.seed);
         const color = CLASS_COLOR[star.starClass];

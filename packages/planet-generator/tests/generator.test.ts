@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   buildPlanetMetadata,
   createPlanetConfig,
+  createPlanetScene,
   createTerrainNoiseSampler,
   deriveOriginalCavityColors,
   derivePlanet,
@@ -21,6 +22,7 @@ import {
   normalizePlanetInput,
   renderPlanetFrame,
   renderPlanetGif,
+  renderPlanetSceneFrame,
   PLANET_RARITY_CONFIG,
   PLANET_TYPE_WEIGHT_PROFILES,
   PLANET_TYPE_CONFIGS,
@@ -308,6 +310,20 @@ describe('generator Planet traits', () => {
         CONFIG,
       ),
     ).toThrow(/integrity/);
+  });
+
+  it('renders a transparent frame that keeps every Planet pixel and drops the backdrop', () => {
+    const scene = createPlanetScene(derivePlanetPreview(INPUT, CONFIG).visual);
+    const opaque = renderPlanetSceneFrame(scene, 0);
+    const clear = renderPlanetSceneFrame(scene, 0, undefined, { transparent: true });
+    expect(clear.data[3]).toBe(0);
+    let planetPixels = 0;
+    for (let offset = 0; offset < clear.data.length; offset += 4) {
+      if (clear.data[offset + 3] === 0) continue;
+      planetPixels += 1;
+      expect(clear.data.subarray(offset, offset + 4)).toEqual(opaque.data.subarray(offset, offset + 4));
+    }
+    expect(planetPixels).toBeGreaterThan(100);
   });
 
   it('renders a deterministic 128px preview from the selected Type palette', () => {
