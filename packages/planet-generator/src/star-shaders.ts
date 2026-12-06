@@ -25,11 +25,23 @@ export type StarPalette = {
   flareLayers: 1 | 2;
   /** StarFlares storm_width; lower = more flare. */
   stormWidth: number;
+  /** StarBlobs circle_size multiplier; grows with rarity. */
+  coronaSize: number;
+  /** Per-seed layer rotation, radians. */
+  rotation: number;
 };
 
 /** Star.tscn defaults. `timeScale` is Planet.gd get_multiplier() * Star.gd update_time() factor. */
 export const STAR_LAYER_PARAMS = {
-  blobs: { pixels: 200, timeSpeed: 0.05, size: 4.93, octaves: 4, circleAmount: 2, circleSize: 1, timeScale: 0.01 },
+  blobs: {
+    pixels: 200,
+    timeSpeed: 0.05,
+    size: 4.93,
+    octaves: 4,
+    circleAmount: 2,
+    circleSize: 1,
+    timeScale: 0.01,
+  },
   core: { pixels: 100, timeSpeed: 0.05, size: 4.463, octaves: 4, tiles: 1, timeScale: 0.005 },
   flares: {
     pixels: 200,
@@ -167,7 +179,7 @@ float Cells(vec2 p, float numCells) {
   for (int xo = -1; xo <= 1; xo++) {
     for (int yo = -1; yo <= 1; yo++) {
       vec2 tp = floor(p) + vec2(float(xo), float(yo));
-      tp = p - tp - Hash2(mod(tp, numCells / TILES));
+      tp = p - tp - Hash2(mod(tp, numCells / TILES) + vec2(seed * 7.13));
       d = min(d, dot(tp, tp));
     }
   }
@@ -272,20 +284,96 @@ void main() {
 }
 `;
 
-/** Class hue bands in degrees plus a saturation multiplier (white stars are nearly achromatic). */
-const CLASS_HUE: Readonly<Record<StarShaderClass, { center: number; spread: number; saturation: number }>> = {
-  'red-dwarf': { center: 14, spread: 14, saturation: 1 },
-  yellow: { center: 46, spread: 9, saturation: 1 },
-  white: { center: 188, spread: 14, saturation: 0.3 },
-  'blue-giant': { center: 212, spread: 16, saturation: 1 },
+type Ramp4 = readonly [number, number, number, number];
+type ClassStyle = {
+  center: number;
+  spread: number;
+  saturation: number;
+  minSat: number;
+  cap: Ramp4;
+  floor: Ramp4;
+  /** Hue shift per ramp step: hot steps lean one way, shadows the other. */
+  hueStep: number;
+  /** How far the hottest step is lifted toward white. */
+  hotLift: number;
+};
+/**
+ * Per-class look: hue band (HSL degrees), saturation multiplier and floor, and a per-ramp-step
+ * lightness cap. Bands no longer touch (red 356-20, yellow 38-54, white desaturated, blue 208-228),
+ * white keeps its whole ramp bright so it never reads as grey, red dwarfs stay dim and deep.
+ */
+const CLASS_STYLE: Readonly<Record<StarShaderClass, ClassStyle>> = {
+  'red-dwarf': {
+    center: 8,
+    spread: 12,
+    saturation: 1,
+    minSat: 0.85,
+    cap: [0.8, 0.6, 0.44, 0.28],
+    floor: [0, 0.4, 0.28, 0.15],
+    hueStep: 7,
+    hotLift: 0.35,
+  },
+  yellow: {
+    center: 46,
+    spread: 8,
+    saturation: 1,
+    minSat: 0.8,
+    cap: [1, 0.74, 0.58, 0.42],
+    floor: [0, 0.55, 0.42, 0.3],
+    hueStep: 5,
+    hotLift: 0.55,
+  },
+  white: {
+    center: 215,
+    spread: 35,
+    saturation: 0.35,
+    minSat: 0.6,
+    cap: [1, 0.93, 0.85, 0.75],
+    floor: [0.9, 0.8, 0.68, 0.56],
+    hueStep: 0,
+    hotLift: 0.8,
+  },
+  'blue-giant': {
+    center: 218,
+    spread: 10,
+    saturation: 1,
+    minSat: 0.85,
+    cap: [1, 0.68, 0.54, 0.4],
+    floor: [0, 0, 0, 0],
+    hueStep: -4,
+    hotLift: 0.4,
+  },
 };
 
-const LIGHTNESS_CAP = [1, 0.7, 0.5, 0.3] as const;
+/** Rarity ladder: every step is visible (glow px is for the UI's CSS drop-shadow), Legendary adds a second, angle-offset flare layer. */
+export const RARITY_FX: Readonly<
+  Record<
+    StarShaderRarity,
+    { glow: number; stormWidth: number; flareLift: number; corona: number; layers: 1 | 2 }
+  >
+> = {
+  Common: { glow: 0, stormWidth: 0.32, flareLift: 0, corona: 1, layers: 1 },
+  Uncommon: { glow: 0, stormWidth: 0.28, flareLift: 0.1, corona: 1.1, layers: 1 },
+  Epic: { glow: 6, stormWidth: 0.24, flareLift: 0.2, corona: 1.2, layers: 1 },
+  Legendary: { glow: 14, stormWidth: 0.18, flareLift: 0.45, corona: 1.45, layers: 2 },
+};
+
+/** On-screen star scale by mass: 0.70 (mass 5) to 1.20 (mass 42), log so classes step evenly. */
+export function starScale(mass: number): number {
+  return 0.7 + (0.5 * Math.log(Math.min(42, Math.max(5, mass)) / 5)) / Math.log(42 / 5);
+}
+
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-const darkened = (color: Rgb, amount: number): Rgb =>
-  [color[0] * (1 - amount), color[1] * (1 - amount), color[2] * (1 - amount)];
-const lightened = (color: Rgb, amount: number): Rgb =>
-  [color[0] + (1 - color[0]) * amount, color[1] + (1 - color[1]) * amount, color[2] + (1 - color[2]) * amount];
+const darkened = (color: Rgb, amount: number): Rgb => [
+  color[0] * (1 - amount),
+  color[1] * (1 - amount),
+  color[2] * (1 - amount),
+];
+const lightened = (color: Rgb, amount: number): Rgb => [
+  color[0] + (1 - color[0]) * amount,
+  color[1] + (1 - color[1]) * amount,
+  color[2] + (1 - color[2]) * amount,
+];
 
 function rgbToHsl([r, g, b]: Rgb): [number, number, number] {
   const max = Math.max(r, g, b);
@@ -294,7 +382,8 @@ function rgbToHsl([r, g, b]: Rgb): [number, number, number] {
   if (max === min) return [0, 0, l];
   const d = max - min;
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const h =
+    max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h * 60, s, l];
 }
 
@@ -309,7 +398,11 @@ function hslToRgb(h: number, s: number, l: number): Rgb {
  * Port of Planet.gd _generate_new_colorscheme + Star.gd randomize_colors, driven by the
  * star seed instead of Godot's global RNG, then pulled into the star class's hue band.
  */
-export function deriveStarPalette(seed: Hex, starClass: StarShaderClass, rarity: StarShaderRarity): StarPalette {
+export function deriveStarPalette(
+  seed: Hex,
+  starClass: StarShaderClass,
+  rarity: StarShaderRarity,
+): StarPalette {
   const rng = namedVisualRandom(seed, 'star-palette');
   const nColors = 4;
   const hueDiff = rng.float(0.2, 0.4);
@@ -323,27 +416,34 @@ export function deriveStarPalette(seed: Hex, starClass: StarShaderClass, rarity:
   const n = Math.max(1, nColors - 1);
   const channel = (ch: number, i: number) => a + b * Math.cos(6.28318 * (c[ch] * (i / n) + d[ch]));
   const seedColors: Rgb[] = [];
-  for (let i = 0; i < nColors; i += 1) seedColors.push([channel(0, i), channel(1, i), channel(2, i)]);
+  for (let i = 0; i < nColors; i += 1)
+    seedColors.push([channel(0, i), channel(1, i), channel(2, i)]);
 
-  const band = CLASS_HUE[starClass];
+  const band = CLASS_STYLE[starClass];
   const cols = seedColors.map((color, i) => {
     let next = darkened(color, (i / 4) * 0.9);
     next = lightened(next, (1 - i / 4) * 0.8);
     const [h, s, l] = rgbToHsl([clamp01(next[0]), clamp01(next[1]), clamp01(next[2])]);
-    const hue = band.center + ((h / 360) * 2 - 1) * band.spread;
-    // Cap lightness per ramp step so the class colour survives randomize_colors' heavy lightening.
-    return hslToRgb((hue + 360) % 360, clamp01(Math.max(s, 0.6) * band.saturation), Math.min(l, LIGHTNESS_CAP[i] as number));
+    // Pixel-art hue shift: hot steps lean warmer/paler, shadows deeper (no olive yellows, no brown reds).
+    const hue = band.center + ((h / 360) * 2 - 1) * band.spread + (1.5 - i) * band.hueStep;
+    return hslToRgb(
+      (hue + 360) % 360,
+      clamp01(Math.max(s, band.minSat) * band.saturation),
+      Math.min(Math.max(l, band.floor[i] as number), band.cap[i] as number),
+    );
   });
-  const core = [lightened(cols[0], 0.8), cols[1], cols[2], cols[3]] as const;
+  const core = [lightened(cols[0], band.hotLift), cols[1], cols[2], cols[3]] as const;
 
-  const legendary = rarity === 'Legendary';
-  const flareBoost = legendary ? 0.35 : 0;
+  const fx = RARITY_FX[rarity];
   return {
-    blob: core[0],
+    // Corona keeps the class tint instead of the near-white hot spot.
+    blob: lightened(core[1], 0.3),
     core,
-    flares: [lightened(core[1], flareBoost), lightened(core[0], flareBoost)],
+    flares: [lightened(core[1], fx.flareLift), lightened(core[0], fx.flareLift)],
     shaderSeed: rng.int(100, 1000) / 100,
-    flareLayers: legendary ? 2 : 1,
-    stormWidth: legendary ? 0.22 : 0.3,
+    flareLayers: fx.layers,
+    stormWidth: fx.stormWidth,
+    coronaSize: fx.corona,
+    rotation: rng.float(0, Math.PI * 2),
   };
 }
