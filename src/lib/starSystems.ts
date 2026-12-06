@@ -21,6 +21,7 @@ import {
   zoneBonusBps,
 } from '../../shared/stars';
 import type { BackendPlanet } from './backendApi';
+import type { ServerStar } from './starApi';
 
 /** A Planet as the Stars UI sees it: fusion inputs plus what we need to draw it. */
 export type StarPlanet = FusionPlanet & { name: string; planet: BackendPlanet; demo: boolean };
@@ -253,6 +254,21 @@ export function demoStarState(): StarState {
     if (orbitIndex >= 0) placements.push({ planetId: planet.id, starSeed: star.seed, orbitIndex, assignedAt: 0 });
   }
   return { stars: [{ planetIds: fused.map((planet) => planet.id) }], placements };
+}
+
+/** The server's stars in the shape resolveSystems reads; seeds match since both sides run deriveStar. */
+export function serverStarState(stars: readonly ServerStar[]): StarState {
+  return {
+    stars: stars.map((star) => ({ planetIds: [...star.planetIds] })),
+    placements: stars.flatMap((star) =>
+      star.orbits.map((orbit) => ({
+        planetId: orbit.planetId,
+        starSeed: star.seed as Hex,
+        orbitIndex: orbit.orbitIndex,
+        assignedAt: Date.parse(orbit.assignedAt),
+      })),
+    ),
+  };
 }
 
 function isStarState(value: unknown): value is StarState {

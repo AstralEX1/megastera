@@ -4,6 +4,8 @@ import { Sparkles } from 'pixelarticons/react/Sparkles.js';
 import { Star } from 'pixelarticons/react/Star.js';
 import { Zap } from 'pixelarticons/react/Zap.js';
 import { useMemo, useState } from 'react';
+import { ChevronLeft } from 'pixelarticons/react/ChevronLeft.js';
+import { ChevronRight } from 'pixelarticons/react/ChevronRight.js';
 import { Button } from '@/components/common/Button';
 import { formatMinerals } from '@/lib/minerals';
 import {
@@ -13,6 +15,7 @@ import {
   type StarPlanet,
   toggleForgeSelection,
 } from '@/lib/starSystems';
+import type { GalaxySlot } from '@/lib/starApi';
 import { PLANETS_PER_STAR, STAR_RARITIES } from '../../../shared/stars';
 import { PlanetSprite } from './PlanetSprite';
 import { SpaceBackdrop } from './SpaceBackdrop';
@@ -46,18 +49,80 @@ export function useForgeSelection(free: readonly StarPlanet[]) {
   };
 }
 
-/** Five slots, live preview with odds, Fuse, and Fuse all: everything but the picker itself. */
+export type FuseHandler = (groups: string[][], slotIndex?: number) => void;
+
+/** Where the new Star will sit on the shared map; taken slots show, free ones are pickable. */
+function SlotPicker({
+  slots,
+  value,
+  onChange,
+}: {
+  slots: readonly GalaxySlot[];
+  value: number | null;
+  onChange: (slotIndex: number) => void;
+}) {
+  const freeSlots = slots.filter((slot) => !slot.star);
+  const at = freeSlots.findIndex((slot) => slot.slotIndex === value);
+  const step = (delta: number) => {
+    const next = freeSlots[(at + delta + freeSlots.length) % freeSlots.length];
+    if (next) onChange(next.slotIndex);
+  };
+  const chosen = slots.find((slot) => slot.slotIndex === value);
+  return (
+    <div className="space-y-1.5">
+      <svg viewBox="0 0 100 100" className="mx-auto block aspect-square w-40" role="img" aria-label="Galaxy slots">
+        {slots.map((slot) => {
+          const color = slot.star ? (CLASS_COLOR[slot.star.starClass as keyof typeof CLASS_COLOR] ?? '#fff') : '#7cc7ff';
+          return (
+            // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcut; the arrow buttons below are the keyboard path
+            <circle
+              key={slot.slotIndex}
+              cx={4 + slot.x * 92}
+              cy={4 + slot.y * 92}
+              r={slot.slotIndex === value ? 2.2 : slot.star ? 1.4 : 0.9}
+              fill={slot.slotIndex === value ? 'var(--accent)' : color}
+              fillOpacity={slot.star || slot.slotIndex === value ? 1 : 0.35}
+              className={slot.star ? undefined : 'cursor-pointer'}
+              onClick={slot.star ? undefined : () => onChange(slot.slotIndex)}
+            />
+          );
+        })}
+      </svg>
+      <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+        <Button variant="secondary" size="sm" className="!px-2" onClick={() => step(-1)} disabled={freeSlots.length === 0} aria-label="Previous free slot">
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <span role="status">{chosen ? `Slot ${chosen.slotIndex + 1}` : 'No free slot'} · {freeSlots.length} free</span>
+        <Button variant="secondary" size="sm" className="!px-2" onClick={() => step(1)} disabled={freeSlots.length === 0} aria-label="Next free slot">
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Five slots, live preview with odds, Fuse, and Fuse all: everything but the picker itself.
+ * With `slots` (server stars) the Star also needs a free map slot, and Fuse all is off: every Star needs its own slot.
+ */
 export function ForgePanel({
   free,
   live,
   onFuse,
+  slots,
 }: {
   free: readonly StarPlanet[];
   live: readonly string[];
-  onFuse: (groups: string[][]) => void;
+  onFuse: FuseHandler;
+  slots?: readonly GalaxySlot[] | null;
 }) {
   const preview = forgePreview(free, live);
   const bulk = useMemo(() => bulkFusionPreview(free), [free]);
+  const [slotChoice, setSlotChoice] = useState<number | null>(null);
+  // Default to the innermost free slot (lowest index = galaxy core); a taken choice falls back too.
+  const slotIndex = slots
+    ? (slots.find((slot) => slot.slotIndex === slotChoice && !slot.star) ?? slots.find((slot) => !slot.star))?.slotIndex ?? null
+    : null;
   const picked = live.flatMap((id) => free.filter((planet) => planet.id === id));
 
   return (
@@ -127,10 +192,12 @@ export function ForgePanel({
               );
             })}
           </ul>
+          {slots && <SlotPicker slots={slots} value={slotIndex} onChange={setSlotChoice} />}
           <Button
             className="flex w-full items-center justify-center gap-2"
             aria-label="Fuse"
-            onClick={() => onFuse([preview.planets.map((planet) => planet.id)])}
+            disabled={Boolean(slots) && slotIndex === null}
+            onClick={() => onFuse([preview.planets.map((planet) => planet.id)], slotIndex ?? undefined)}
           >
             <GitMerge className="h-4 w-4" aria-hidden="true" />
             Fuse
@@ -146,7 +213,7 @@ export function ForgePanel({
         </div>
       )}
 
-      {bulk.groups.length > 0 && (
+      {!slots && bulk.groups.length > 0 && (
         <div className="space-y-2 border-t border-[var(--border)] pt-3">
           <Button
             variant="secondary"
@@ -202,13 +269,15 @@ export function ForgePanel({
 export function StarForge({
   free,
   onFuse,
+  slots,
 }: {
   free: readonly StarPlanet[];
-  onFuse: (groups: string[][]) => void;
+  onFuse: FuseHandler;
+  slots?: readonly GalaxySlot[] | null;
 }) {
   const { live, toggle, clear } = useForgeSelection(free);
-  const fuse = (groups: string[][]) => {
-    onFuse(groups);
+  const fuse: FuseHandler = (groups, slotIndex) => {
+    onFuse(groups, slotIndex);
     clear();
   };
 
@@ -273,7 +342,7 @@ export function StarForge({
         <div className="relative overflow-hidden rounded-xl border border-[var(--border)] p-3">
           <SpaceBackdrop seed="0x5eed" />
           <div className="relative">
-            <ForgePanel free={free} live={live} onFuse={fuse} />
+            <ForgePanel free={free} live={live} onFuse={fuse} slots={slots} />
           </div>
         </div>
       </div>

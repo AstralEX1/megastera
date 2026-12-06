@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLANETS_PER_STAR } from '../../shared/stars';
+import { deriveStar, PLANETS_PER_STAR } from '../../shared/stars';
 import {
   bulkFusionPreview,
   DEMO_PLANETS,
@@ -7,6 +7,7 @@ import {
   forgePreview,
   planetTypeId,
   resolveSystems,
+  serverStarState,
   toggleForgeSelection,
 } from './starSystems';
 
@@ -66,5 +67,24 @@ describe('client star state', () => {
     });
     expect(systems).toHaveLength(1);
     expect(systems[0]?.placements.some((p) => p.planetId === ids[7])).toBe(false);
+  });
+
+  it('rebuilds a server star and its orbits through the same resolver', () => {
+    // Server sends planet ids sorted, not in fuse order; the seed must not depend on order.
+    const fused = DEMO_PLANETS.slice(9, 14);
+    const seed = deriveStar(fused).seed;
+    const state = serverStarState([
+      {
+        id: 'star-1',
+        slotIndex: 3,
+        seed,
+        ownerAddress: '0x0000000000000000000000000000000000000001',
+        planetIds: fused.map((planet) => planet.id).sort().reverse(),
+        orbits: [{ planetId: ids[0] as string, orbitIndex: 1, assignedAt: '2026-12-01T00:00:00.000Z', arrivesAt: '2026-12-01T12:00:00.000Z' }],
+      },
+    ]);
+    const { systems } = resolveSystems(DEMO_PLANETS, state);
+    expect(systems[0]?.star.seed).toBe(seed);
+    expect(systems[0]?.placements).toMatchObject([{ planetId: ids[0], orbitIndex: 1, assignedAt: Date.parse('2026-12-01T00:00:00.000Z') }]);
   });
 });

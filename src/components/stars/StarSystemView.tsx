@@ -32,7 +32,8 @@ import {
 import { PlanetSprite } from './PlanetSprite';
 import { SpaceBackdrop } from './SpaceBackdrop';
 import { StarCanvas } from './StarCanvas';
-import { ForgePanel, useForgeSelection } from './StarForge';
+import { type FuseHandler, ForgePanel, useForgeSelection } from './StarForge';
+import type { GalaxySlot } from '@/lib/starApi';
 import { BonusChips, OccupancyDots, SpinIcon, Stat, ZoneIcon } from './StarUi';
 import {
   CLASS_COLOR,
@@ -70,7 +71,9 @@ type Props = {
   onNext: () => void;
   onPlace: (planetId: string, orbitIndex: number) => string | null;
   onRemove: (planetId: string) => void;
-  onFuse: (groups: string[][]) => void;
+  onFuse: FuseHandler;
+  /** Shared map slots when stars live on the server; the forge then asks where the Star goes. */
+  slots?: readonly GalaxySlot[] | null;
   /** Galaxy minimap, docked in the map corner instead of a strip of its own. */
   minimap?: ReactNode;
 };
@@ -86,6 +89,7 @@ export function StarSystemView({
   onPlace,
   onRemove,
   onFuse,
+  slots,
   minimap,
 }: Props) {
   const { star, system } = owned;
@@ -154,8 +158,8 @@ export function StarSystemView({
     setTab(next);
   };
 
-  const fuse = (groups: string[][]) => {
-    onFuse(groups);
+  const fuse: FuseHandler = (groups, slotIndex) => {
+    onFuse(groups, slotIndex);
     forge.clear();
   };
 
@@ -463,7 +467,7 @@ export function StarSystemView({
 
           {forging ? (
             <section role="tabpanel" aria-label="Star forge">
-              <ForgePanel free={free} live={forge.live} onFuse={fuse} />
+              <ForgePanel free={free} live={forge.live} onFuse={fuse} slots={slots} />
             </section>
           ) : armed ? (
             <PlacingPanel

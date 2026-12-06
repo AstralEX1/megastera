@@ -53,7 +53,9 @@ const p2002 = () => Object.assign(new Error('Unique constraint failed'), { code:
 
 function makePrisma(options: { clock?: Date; failStarCreate?: boolean; failFusionCreate?: boolean; failFusionCreateRaw?: boolean; failOrbitCreate?: boolean } = {}) {
   const planets = new Map<string, PlanetRow>();
-  [...PLANET_IDS, SPARE_ID].forEach((id, index) => planets.set(id, makePlanet(id, index)));
+  [...PLANET_IDS, SPARE_ID].forEach((id, index) => {
+    planets.set(id, makePlanet(id, index));
+  });
   const stars: StarRow[] = [];
   const fusions: Array<{ planetId: string; starId: string }> = [];
   const orbits: OrbitRow[] = [];
