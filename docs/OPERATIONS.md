@@ -18,6 +18,7 @@ MEGAPLANETS_API_HOST                 # optional standalone server host
 MEGAPLANETS_API_PORT                 # optional standalone server port
 MINERAL_ECONOMY_CUTOVER_AT           # optional exact UTC-midnight ISO timestamp; empty keeps V1
 MINERAL_UPGRADES_ENABLED=false       # reserved; public upgrades remain server-disabled
+STARS_ENABLED=false                  # Season 2 star map API; needs SIWE_ORIGIN and the SIWE secret when on
 GALAXY_PULSE_START_BLOCK             # optional first JackpotSettled block; empty disables Galaxy Pulse
 CRON_SECRET                           # required by the protected Vercel leaderboard worker Cron
 ```

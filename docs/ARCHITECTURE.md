@@ -54,6 +54,10 @@ No active module signs vouchers, pins media, reads a Planet contract, projects P
 
 `server/api/leaderboardWorker.ts` is the scheduler entrypoint. The protected `/api/internal/leaderboard-worker` Vercel endpoint runs it from the daily production Cron; `pnpm api:leaderboard-worker` remains available for local/manual runs. It finalizes completed UTC-day periods into `LeaderboardPeriod` and `LeaderboardEntry`.
 
+### Season 2 star map
+
+One shared map of 256 star slots (`shared/galaxyMap.ts`, Vogel spiral coordinates). A wallet fuses 5 of its READY Planets into a Star (`shared/stars.ts`, recomputed on the server) and claims a free slot in the same transaction (`server/api/starStore.ts`). Endpoints, all 404 while `STARS_ENABLED` is off: `GET /api/galaxy/map`, `GET /api/stars?owner=`, `POST /api/stars/fuse`, `POST /api/planets/:planetId/orbit` (writes require the SIWE session wallet). Tables `stars`, `star_fusions`, `orbit_assignments`; unique slot and one-star-per-Planet are enforced by the database. Fusion does not change Planet status or the mineral economy yet. `pnpm test:stars:postgres` runs the concurrency suite against `MINERAL_ECONOMY_TEST_DATABASE_URL`.
+
 ## Frontend boundaries
 
 `src/pages/Play.tsx` owns checkout and, after canonical receipt recovery in the purchase hooks, requests backend generation with bounded finality retries. The active UI has two stages: Buy tickets and Explore planets. On success it shows the generated cards full screen with `Explore again` and `My planets` actions.
