@@ -15,6 +15,9 @@ import { Tickets } from '@/pages/Tickets';
 const Planets = lazy(() =>
   import('@/pages/Planets').then((module) => ({ default: module.Planets })),
 );
+const GalaxyPage = lazy(() =>
+  import('@/pages/GalaxyPage').then((module) => ({ default: module.GalaxyPage })),
+);
 const ComingSoon = lazy(() =>
   import('@/pages/ComingSoon').then((module) => ({ default: module.ComingSoon })),
 );
@@ -62,6 +65,9 @@ export default function App() {
       break;
     case 'comingSoon':
       page = <ComingSoon />;
+      break;
+    case 'galaxy':
+      page = <GalaxyPage />;
       break;
   }
 

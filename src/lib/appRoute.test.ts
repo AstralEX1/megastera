@@ -21,5 +21,7 @@ describe('app routes', () => {
     expect(parseAppRoute('/coming-soon')).toEqual({ active: 'comingSoon' });
     expect(navPath('comingSoon')).toBe('/coming-soon');
     expect(navPath('home')).toBe('/');
+    expect(parseAppRoute('/galaxy')).toEqual({ active: 'galaxy' });
+    expect(navPath('galaxy')).toBe('/galaxy');
   });
 });

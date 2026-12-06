@@ -201,3 +201,38 @@
     animation: none;
   }
 }
+
+/* Season 2 Stars: decorative constant orbit motion, linear; phase comes from a negative delay. */
+@keyframes star-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.star-orbit,
+.star-orbit-counter {
+  animation: star-orbit var(--orbit-period) linear var(--orbit-delay) infinite;
+}
+.star-orbit-counter {
+  animation-direction: reverse;
+}
+.star-pop {
+  transition:
+    opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+  .star-pop {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Paused at the negative delay = each Planet still sits at its own phase. */
+  .star-orbit,
+  .star-orbit-counter {
+    animation-play-state: paused;
+  }
+  .star-pop {
+    transform: none;
+  }
+}

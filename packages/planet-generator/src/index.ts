@@ -35,6 +35,16 @@ export {
   validatePlanetConfig,
 } from './planet-config.js';
 export { derivePlanetSeed } from './seed.js';
+export type { Rgb, StarPalette, StarShaderClass, StarShaderRarity } from './star-shaders.js';
+export {
+  deriveStarPalette,
+  STAR_BLOBS_FRAGMENT_SHADER,
+  STAR_CORE_FRAGMENT_SHADER,
+  STAR_FLARES_FRAGMENT_SHADER,
+  STAR_LAYER_PARAMS,
+  STAR_VERTEX_SHADER,
+  starLayerTime,
+} from './star-shaders.js';
 export {
   deserializePlanetDescriptor,
   serializePlanetDescriptor,
