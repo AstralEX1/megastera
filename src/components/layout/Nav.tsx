@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { PlanetsIcon } from '@/components/icons/PlanetsIcon';
 import { PlayIcon } from '@/components/icons/PlayIcon';
 
-export type NavKey = 'home' | 'play' | 'tickets' | 'planets' | 'history' | 'lab' | 'comingSoon';
+export type NavKey = 'home' | 'play' | 'tickets' | 'planets' | 'history' | 'lab' | 'comingSoon' | 'galaxy';
 
 const ComingSoonIcon = (
   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none">
@@ -16,9 +16,17 @@ const ComingSoonIcon = (
   </svg>
 );
 
+const GalaxyIcon = (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none">
+    <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+    <ellipse cx="12" cy="12" rx="9" ry="4.2" stroke="currentColor" strokeWidth="1.5" opacity=".7" />
+  </svg>
+);
+
 const ITEMS: { key: NavKey; label: string; icon: ReactNode }[] = [
   { key: 'play', label: 'Play', icon: <PlayIcon /> },
   { key: 'planets', label: 'My planets', icon: <PlanetsIcon /> },
+  { key: 'galaxy', label: 'Galaxy', icon: GalaxyIcon },
   { key: 'history', label: 'Leaderboard', icon: <PlanetsIcon /> },
   { key: 'comingSoon', label: 'Season 1 Finale', icon: ComingSoonIcon },
 ];

@@ -461,17 +461,21 @@ export function renderPlanetSceneFrame(
   scene: Scene,
   timeMs: number,
   loopDurationMs?: number,
+  { transparent = false }: { transparent?: boolean } = {},
 ): PlanetFrame {
   const size = GENERATOR_CONFIG.logicalSize;
   const logical = new Uint8ClampedArray(size * size * 4);
-  const [red, green, blue] = hexColorToRgb(scene.descriptor.traits.colors.background);
-  for (let offset = 0; offset < logical.length; offset += 4) {
-    logical[offset] = red;
-    logical[offset + 1] = green;
-    logical[offset + 2] = blue;
-    logical[offset + 3] = 255;
+  // Transparent frames drop the backdrop and its stars so the Planet sits on any scene.
+  if (!transparent) {
+    const [red, green, blue] = hexColorToRgb(scene.descriptor.traits.colors.background);
+    for (let offset = 0; offset < logical.length; offset += 4) {
+      logical[offset] = red;
+      logical[offset + 1] = green;
+      logical[offset + 2] = blue;
+      logical[offset + 3] = 255;
+    }
+    for (const star of scene.stars) setPixel(logical, star.x, star.y, star.color);
   }
-  for (const star of scene.stars) setPixel(logical, star.x, star.y, star.color);
   for (let index = scene.descriptor.traits.satellites.length - 1; index >= 0; index -= 1) {
     const satellite = scene.descriptor.traits.satellites[index];
     if (satellite) drawSatellite(logical, satellite, timeMs, true, loopDurationMs);

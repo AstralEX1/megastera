@@ -114,6 +114,17 @@
       0 calc(100% - 6px)
     );
   }
+  /* Season 2 galaxy HUD: translucent panels over the space scene. */
+  .hud-panel {
+    background: rgb(6 7 13 / 0.62);
+    border: 1px solid rgb(124 199 255 / 0.14);
+    border-radius: 14px;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .galaxy-stage:fullscreen {
+    overflow-y: auto;
+  }
   .space-shell {
     background-color: var(--background);
     background-image:
@@ -199,5 +210,62 @@
   }
   .expedition-pulse {
     animation: none;
+  }
+}
+
+/* Season 2 Stars: decorative constant orbit motion, linear; phase comes from a negative delay. */
+@keyframes star-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.star-orbit,
+.star-orbit-counter {
+  animation: star-orbit var(--orbit-period) linear var(--orbit-delay) infinite;
+}
+.star-orbit-counter {
+  animation-direction: reverse;
+}
+/* Selected Planet on the holographic map: slow dashed ring. */
+.star-select-ring {
+  position: absolute;
+  inset: -18%;
+  border: 1px dashed #7cc7ff;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: star-orbit 10s linear infinite;
+}
+/* Open orbits while a Planet is held: valid drop targets. */
+.orbit-pulse {
+  animation: orbit-pulse 1.6s ease-in-out infinite;
+}
+@keyframes orbit-pulse {
+  50% {
+    stroke-opacity: 0.85;
+  }
+}
+.star-pop {
+  transition:
+    opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@starting-style {
+  .star-pop {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Paused at the negative delay = each Planet still sits at its own phase. */
+  .star-orbit,
+  .star-orbit-counter,
+  .star-select-ring {
+    animation-play-state: paused;
+  }
+  .orbit-pulse {
+    animation: none;
+  }
+  .star-pop {
+    transform: none;
   }
 }

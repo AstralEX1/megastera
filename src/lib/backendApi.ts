@@ -19,7 +19,7 @@ export function backendApiFetch(path: string, init?: RequestInit): Promise<Respo
   return init === undefined ? fetch(url) : fetch(url, init);
 }
 
-function sameOriginBackendApiFetch(path: string, init: RequestInit): Promise<Response> {
+export function sameOriginBackendApiFetch(path: string, init: RequestInit): Promise<Response> {
   const url = backendApiUrl(path);
   if (
     BACKEND_API_BASE_URL &&
@@ -94,7 +94,7 @@ export class BackendApiError extends Error {
   }
 }
 
-function responseError(response: Response, payload: unknown, fallback: string): BackendApiError {
+export function responseError(response: Response, payload: unknown, fallback: string): BackendApiError {
   const message = payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
     ? (payload as { error: string }).error
     : fallback;

@@ -86,4 +86,17 @@ describe('Minerals Economy configuration', () => {
       SIWE_SESSION_SECRET: 'too-short',
     })).toThrow('SIWE_SESSION_SECRET must contain at least 32 bytes');
   });
+
+  it('parses STARS_ENABLED and requires SIWE config when it is on', () => {
+    expect(loadBackendPlanetConfig(baseEnv).starsEnabled).toBe(false);
+    const siwe = { SIWE_ORIGIN: 'https://megastera.example', SIWE_SESSION_SECRET: 's'.repeat(32) };
+    expect(loadBackendPlanetConfig({ ...baseEnv, ...siwe, STARS_ENABLED: 'true' }).starsEnabled).toBe(true);
+    expect(loadBackendPlanetConfig({ ...baseEnv, ...siwe, STARS_ENABLED: 'on' }).starsEnabled).toBe(true);
+    expect(() => loadBackendPlanetConfig({ ...baseEnv, STARS_ENABLED: 'maybe' })).toThrow(
+      'STARS_ENABLED must be a boolean.',
+    );
+    expect(() => loadBackendPlanetConfig({ ...baseEnv, STARS_ENABLED: 'true' })).toThrow(
+      'SIWE_ORIGIN is required',
+    );
+  });
 });

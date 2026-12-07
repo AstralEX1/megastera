@@ -57,4 +57,16 @@ describe('Layout', () => {
     expect(main).toHaveClass('max-w-[1440px]');
     expect(main).toHaveClass('pb-[calc(env(safe-area-inset-bottom)+5rem)]');
   });
+
+  it('gives Galaxy a full-bleed game view without the footer', () => {
+    render(
+      <Layout active="galaxy" onSelect={vi.fn()}>
+        <p>Page content</p>
+      </Layout>,
+    );
+
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+    expect(screen.getByRole('main')).not.toHaveClass('max-w-5xl');
+    expect(screen.getByRole('main')).toHaveClass('flex-1');
+  });
 });

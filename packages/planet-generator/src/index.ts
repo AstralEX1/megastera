@@ -18,31 +18,44 @@ export { verifyPlanetDescriptor } from './integrity.js';
 export { buildPlanetMetadata } from './metadata.js';
 export type { TerrainNoiseSample, TerrainNoiseSampler } from './noise.js';
 export { createTerrainNoiseSampler } from './noise.js';
+export {
+  createPlanetConfig,
+  PLANET_RARITY_CONFIG,
+  PLANET_TYPE_CONFIGS,
+  PLANET_TYPE_WEIGHT_PROFILES,
+  validatePlanetConfig,
+} from './planet-config.js';
 export { derivePlanetPreview, derivePlanetPreviewForType } from './preview.js';
 export { DeterministicRandom } from './random.js';
-export { renderPlanetFrame } from './render.js';
+export { createPlanetScene, renderPlanetFrame, renderPlanetSceneFrame } from './render.js';
 export {
   GENERATOR_CONFIG,
   getPaletteProfile,
   getPaletteWeights,
   PALETTE_TYPES,
 } from './render-config.js';
-export {
-  createPlanetConfig,
-  PLANET_RARITY_CONFIG,
-  PLANET_TYPE_WEIGHT_PROFILES,
-  PLANET_TYPE_CONFIGS,
-  validatePlanetConfig,
-} from './planet-config.js';
 export { derivePlanetSeed } from './seed.js';
 export {
   deserializePlanetDescriptor,
   serializePlanetDescriptor,
 } from './serialization.js';
+export type { Rgb, StarPalette, StarShaderClass, StarShaderRarity } from './star-shaders.js';
+export {
+  deriveStarPalette,
+  RARITY_FX,
+  STAR_BLOBS_FRAGMENT_SHADER,
+  STAR_CORE_FRAGMENT_SHADER,
+  STAR_FLARES_FRAGMENT_SHADER,
+  STAR_LAYER_PARAMS,
+  STAR_VERTEX_SHADER,
+  starLayerTime,
+  starScale,
+} from './star-shaders.js';
 export type {
   MetadataAttribute,
   MineralsSubrange,
   NormalizedPlanetInput,
+  PlanetConfig,
   PlanetDescriptor,
   PlanetInput,
   PlanetMetadata,
@@ -51,7 +64,6 @@ export type {
   PlanetTraits,
   RarityConfig,
   SatelliteDistribution,
-  PlanetConfig,
   SerializedPlanetInput,
   TerrainMode,
   TypeConfig,

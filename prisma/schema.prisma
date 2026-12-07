@@ -149,6 +149,8 @@ model BackendPlanet {
   updatedAt          DateTime           @updatedAt @db.Timestamptz(3)
   ticketPurchase     TicketPurchase     @relation(fields: [ticketPurchaseId], references: [id], onDelete: Restrict)
   upgradePurchases   PlanetUpgradePurchase[]
+  starFusion         StarFusion?
+  orbitAssignments   OrbitAssignment[]
 
   @@index([ownerAddress, generatedAt])
   @@index([status, createdAt])
@@ -299,4 +301,47 @@ model LeaderboardEntry {
   @@unique([periodId, rank])
   @@index([walletAddress, periodId])
   @@map("leaderboard_entries")
+}
+
+model Star {
+  id                      String            @id @default(uuid()) @db.Uuid
+  ownerAddress            String            @db.VarChar(42)
+  slotIndex               Int               @unique
+  seed                    String            @unique @db.Char(66)
+  algorithmVersion        String            @db.VarChar(32)
+  starClass               String            @db.VarChar(16)
+  rarity                  String            @db.VarChar(16)
+  mass                    Int
+  affinityType            String            @db.VarChar(32)
+  coreMineralsPerDayMicros BigInt
+  fusedAt                 DateTime          @db.Timestamptz(3)
+  fusions                 StarFusion[]
+  orbitAssignments        OrbitAssignment[]
+
+  @@index([ownerAddress, fusedAt])
+  @@map("stars")
+}
+
+model StarFusion {
+  planetId String        @id @db.Uuid
+  starId   String        @db.Uuid
+  planet   BackendPlanet @relation(fields: [planetId], references: [id], onDelete: Restrict)
+  star     Star          @relation(fields: [starId], references: [id], onDelete: Restrict)
+
+  @@index([starId])
+  @@map("star_fusions")
+}
+
+model OrbitAssignment {
+  id         String        @id @default(uuid()) @db.Uuid
+  planetId   String        @db.Uuid
+  starId     String        @db.Uuid
+  orbitIndex Int
+  assignedAt DateTime      @db.Timestamptz(3)
+  removedAt  DateTime?     @db.Timestamptz(3)
+  planet     BackendPlanet @relation(fields: [planetId], references: [id], onDelete: Restrict)
+  star       Star          @relation(fields: [starId], references: [id], onDelete: Restrict)
+
+  @@index([planetId])
+  @@map("orbit_assignments")
 }
