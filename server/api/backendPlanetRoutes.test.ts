@@ -148,6 +148,25 @@ describe('backend Planet routes', () => {
     expect(dependencies.assertPulseFresh).toHaveBeenCalledOnce();
   });
 
+  it('generates without the Pulse gate once Season 1 production is frozen', async () => {
+    const assertPulseFresh = vi.fn().mockRejectedValue(new Error('Galaxy Pulse is not fresh; retry later.'));
+    const dependencies = {
+      ...makeAppDependencies(),
+      now: () => new Date('2026-12-07T12:00:00.000Z'),
+      assertPulseFresh,
+    };
+    const app = new Hono();
+    app.route('/api', createBackendPlanetRoutes(dependencies));
+    const response = await app.request('/api/planets/generate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ transactionHash: proof.originTxHash, logIndex: Number(proof.logIndex) }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(assertPulseFresh).not.toHaveBeenCalled();
+  });
+
   it('retires the per-Planet mining route', async () => {
     const getPrisma = vi.fn();
     const app = new Hono();
