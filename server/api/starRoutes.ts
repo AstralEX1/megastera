@@ -45,6 +45,15 @@ export function createStarRoutes(overrides: Partial<StarRouteDependencies> = {})
     ...Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== undefined)),
   };
   const app = new Hono();
+  // One computed board per instance per minute, so request loops cannot hammer the database and RPC.
+  let boardCache: { at: number; rows: unknown; asOf: string } | null = null;
+  const BOARD_TTL_MS = 60_000;
+  // Optional SEASON_TWO_ENDS_AT freezes accrual at the season's end.
+  const seasonClock = () => {
+    const now = deps.now();
+    const end = Date.parse(process.env.SEASON_TWO_ENDS_AT ?? '');
+    return Number.isFinite(end) && end < now.getTime() ? new Date(end) : now;
+  };
 
   // Returns the config, or the response to send (503 not configured / 404 flag off).
   const loadStarConfig = (c: Context): BackendPlanetConfig | Response => {
@@ -124,7 +133,7 @@ export function createStarRoutes(overrides: Partial<StarRouteDependencies> = {})
         deps.getPrisma(config),
         deps.countNfts(config),
         getAddress(address),
-        deps.now(),
+        seasonClock(),
       );
       return c.json(view, 200, { 'Cache-Control': 'no-store' });
     } catch (error) {
@@ -136,12 +145,13 @@ export function createStarRoutes(overrides: Partial<StarRouteDependencies> = {})
     const config = loadStarConfig(c);
     if (config instanceof Response) return config;
     try {
-      const rows = await deps.getSeasonTwoLeaderboard(
-        deps.getPrisma(config),
-        deps.countNfts(config),
-        deps.now(),
-      );
-      return c.json({ rows, asOf: deps.now().toISOString() }, 200, {
+      const started = deps.now().getTime();
+      if (!boardCache || started - boardCache.at >= BOARD_TTL_MS) {
+        const at = seasonClock();
+        const rows = await deps.getSeasonTwoLeaderboard(deps.getPrisma(config), deps.countNfts(config), at);
+        boardCache = { at: started, rows, asOf: at.toISOString() };
+      }
+      return c.json({ rows: boardCache.rows, asOf: boardCache.asOf }, 200, {
         'Cache-Control': 'public, max-age=60',
       });
     } catch (error) {

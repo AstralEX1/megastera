@@ -89,6 +89,32 @@ describe('Season 2 routes', () => {
     expect((await app.request('/season2/wallets/nope')).status).toBe(400);
   });
 
+  it('computes the board once a minute and stops accrual at SEASON_TWO_ENDS_AT', async () => {
+    const getSeasonTwoLeaderboard = vi.fn().mockResolvedValue([]);
+    let now = NOW;
+    process.env.SEASON_TWO_ENDS_AT = '2026-12-10T12:00:00.000Z';
+    try {
+      const app = createStarRoutes({
+        loadConfig: () => config,
+        getPrisma: () => ({}) as never,
+        countNfts: () => noNfts,
+        getSeasonTwoLeaderboard,
+        now: () => now,
+      });
+      await app.request('/season2/leaderboard');
+      now = new Date(NOW.getTime() + 30_000);
+      const body = (await (await app.request('/season2/leaderboard')).json()) as { asOf: string };
+      expect(getSeasonTwoLeaderboard).toHaveBeenCalledOnce();
+      expect(getSeasonTwoLeaderboard.mock.calls[0]?.[2]).toEqual(new Date('2026-12-10T12:00:00.000Z'));
+      expect(body.asOf).toBe('2026-12-10T12:00:00.000Z');
+      now = new Date(NOW.getTime() + 61_000);
+      await app.request('/season2/leaderboard');
+      expect(getSeasonTwoLeaderboard).toHaveBeenCalledTimes(2);
+    } finally {
+      delete process.env.SEASON_TWO_ENDS_AT;
+    }
+  });
+
   it('is off while stars are disabled', async () => {
     const app = createStarRoutes({ loadConfig: () => ({ ...config, starsEnabled: false }) });
     expect((await app.request('/season2/leaderboard')).status).toBe(404);
