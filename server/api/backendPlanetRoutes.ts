@@ -17,6 +17,7 @@ import { saveMegasteraProof } from './prismaTicketPurchase.js';
 import { reportBackendError } from './errorDiagnostics.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { purchasePlanetUpgrade } from './mineralAccounts.js';
+import { isMineralProductionPaused } from './mineralEconomy.js';
 import {
   assertGalaxyPulseFresh,
   isGalaxyPulseFreshnessError,
@@ -131,7 +132,9 @@ export function createBackendPlanetRoutes(
       if (!dependencies.allows(key)) throw new Error('Planet generation is rate limited.');
       const proof = await dependencies.findTicket(config, reference);
       await dependencies.saveProof(config, proof);
-      await dependencies.assertPulseFresh(config, getPrisma(config), dependencies.now());
+      // Pulse freshness only guards Season 1 mineral accounting; once production is frozen it must not block new Planets.
+      const now = dependencies.now();
+      if (!isMineralProductionPaused(now)) await dependencies.assertPulseFresh(config, getPrisma(config), now);
       return dependencies.getStore(config).generatePlanet(proof);
     })();
     inFlight.set(key, operation);
