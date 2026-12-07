@@ -69,3 +69,38 @@ export async function requestPlanetOrbit(args: {
   });
   await readJson(response, `Orbit change returned HTTP ${response.status}.`);
 }
+
+/** Shape of server/api/seasonTwoStore.ts SeasonTwoWalletView, as JSON. */
+export type SeasonTwoWallet = {
+  address: string;
+  ratePerDayMicros: string;
+  accruedMicros: string;
+  starCount: number;
+  orbitingPlanets: number;
+  bonus: {
+    seasonOneRank: number | null;
+    achievementStars: number;
+    nftCount: number;
+    parts: { kind: 'seasonOneRank' | 'achievements' | 'seasonOneExplorer' | 'nft'; bps: number }[];
+    totalBps: number;
+  };
+  asOf: string;
+};
+export type SeasonTwoRow = SeasonTwoWallet & { rank: number };
+
+/** null when the server has stars off (404). */
+export async function fetchSeasonTwoWallet(owner: Address, signal?: AbortSignal): Promise<SeasonTwoWallet | null> {
+  const response = await backendApiFetch(`/api/season2/wallets/${getAddress(owner)}`, { signal });
+  if (response.status === 404) return null;
+  const payload = await readJson(response, `Season 2 standing returned HTTP ${response.status}.`);
+  if (typeof payload.accruedMicros !== 'string' || !payload.bonus) throw new Error('Season 2 standing is malformed.');
+  return payload as unknown as SeasonTwoWallet;
+}
+
+export async function fetchSeasonTwoLeaderboard(signal?: AbortSignal): Promise<SeasonTwoRow[] | null> {
+  const response = await backendApiFetch('/api/season2/leaderboard', { signal });
+  if (response.status === 404) return null;
+  const payload = await readJson(response, `Season 2 leaderboard returned HTTP ${response.status}.`);
+  if (!Array.isArray(payload.rows)) throw new Error('Season 2 leaderboard is malformed.');
+  return payload.rows as SeasonTwoRow[];
+}

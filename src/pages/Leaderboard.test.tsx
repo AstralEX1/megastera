@@ -34,6 +34,11 @@ vi.mock('@/hooks/useLeaderboard', () => ({
   }),
   useWalletLeaderboardPosition: () => ({ data: undefined, refetch: vi.fn() }),
 }));
+const seasonTwo = vi.hoisted(() => ({ rows: null as unknown }));
+vi.mock('@/hooks/useSeasonTwo', () => ({
+  useSeasonTwoLeaderboard: () => ({ data: seasonTwo.rows, isLoading: false, error: null, refetch: vi.fn() }),
+  useSeasonTwoWallet: () => ({ data: undefined }),
+}));
 vi.mock('@/hooks/useWalletMining', () => ({
   useWalletMining: () => ({ data: undefined, refetch: vi.fn() }),
 }));
@@ -171,5 +176,28 @@ describe('Season 1 leaderboard results', () => {
     expect(screen.queryByText('Active players')).not.toBeInTheDocument();
     expect(screen.queryByText('Per day')).not.toBeInTheDocument();
     expect(screen.queryByText('Your rank')).not.toBeInTheDocument();
+  });
+
+  it('shows the live Season 2 board only once the server has stars on', () => {
+    seasonTwo.rows = null;
+    const { unmount } = render(<Leaderboard />);
+    expect(screen.queryByRole('heading', { name: 'Season 2 · Stars' })).not.toBeInTheDocument();
+    unmount();
+    seasonTwo.rows = [
+      {
+        rank: 1,
+        address: connectedAddress,
+        accruedMicros: '123000000',
+        ratePerDayMicros: '50000000',
+        starCount: 1,
+        orbitingPlanets: 0,
+        bonus: { seasonOneRank: 2, achievementStars: 9, nftCount: 0, parts: [], totalBps: 1900 },
+        asOf: '2026-12-11T00:00:00.000Z',
+      },
+    ];
+    render(<Leaderboard />);
+    const board = screen.getByRole('region', { name: 'Season 2 · Stars' });
+    expect(within(board).getAllByText(/123/).length).toBeGreaterThan(0);
+    seasonTwo.rows = null;
   });
 });

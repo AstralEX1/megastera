@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAccount } from 'wagmi';
 import { PlanetIcon, TicketsIcon } from '@/components/icons/TicketsIcon';
 import { LeaderboardTable } from '@/components/leaderboard/LeaderboardTable';
+import { SeasonTwoBoard } from '@/components/leaderboard/SeasonTwoBoard';
 import { SEASON_ONE_LEADERBOARD_ROWS, SEASON_ONE_SNAPSHOT_AT } from '@/data/seasonOneLeaderboard';
 
 const PODIUM_WINNERS = [
@@ -93,6 +94,8 @@ export function Leaderboard() {
 
   return (
     <div className="space-y-8">
+      <SeasonTwoBoard address={address} />
+
       <header className="border-b border-[var(--border)] pb-6">
         <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--warning)]">Final</p>
         <h1 className="mt-2 font-hud text-3xl font-bold tracking-[-0.04em] text-[var(--text-primary)] sm:text-4xl">

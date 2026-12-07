@@ -21,6 +21,7 @@ MINERAL_UPGRADES_ENABLED=false       # reserved; public upgrades remain server-d
 STARS_ENABLED=false                  # Season 2 star map API; needs SIWE_ORIGIN and the SIWE secret when on.
                                      # Before turning it on, the stars/star_fusions/orbit_assignments tables must hold no
                                      # V1 rows: V2 Star seeds differ, so V1 Stars would be orphaned in the client.
+SEASON_BONUS_NFT_CONTRACTS           # optional comma-separated ERC-721 contracts on Base; holders get +5% Season 2 output per NFT (max 3)
 GALAXY_PULSE_START_BLOCK             # optional first JackpotSettled block; empty disables Galaxy Pulse
 CRON_SECRET                           # required by the protected Vercel leaderboard worker Cron
 ```

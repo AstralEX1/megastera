@@ -38,6 +38,7 @@ export function useServerStars(address: Address | undefined) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: MAP_KEY }),
       queryClient.invalidateQueries({ queryKey: starsKey(address) }),
+      queryClient.invalidateQueries({ queryKey: ['megastera-backend', BACKEND_API_BASE_URL, 'season2'] }),
     ]);
   const authed = <T>(request: (wallet: Address) => Promise<T>) => {
     if (!address) throw new Error('A connected wallet is required.');

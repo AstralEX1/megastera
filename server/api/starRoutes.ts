@@ -6,6 +6,13 @@ import { reportBackendError } from './errorDiagnostics.js';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { readBoundedJson } from './http.js';
 import { getSiweSessionAddress, isExactSiweRequestOrigin } from './siweAuth.js';
+import {
+  createNftCounter,
+  getSeasonTwoLeaderboard,
+  getSeasonTwoWallet,
+  type NftCounter,
+  parseNftContracts,
+} from './seasonTwoStore.js';
 import { fuseStar, getGalaxyMap, listStars, setPlanetOrbit, StarError } from './starStore.js';
 
 export type StarRouteDependencies = {
@@ -16,6 +23,9 @@ export type StarRouteDependencies = {
   setPlanetOrbit: typeof setPlanetOrbit;
   getGalaxyMap: typeof getGalaxyMap;
   listStars: typeof listStars;
+  countNfts: (config: BackendPlanetConfig) => NftCounter;
+  getSeasonTwoWallet: typeof getSeasonTwoWallet;
+  getSeasonTwoLeaderboard: typeof getSeasonTwoLeaderboard;
 };
 
 export function createStarRoutes(overrides: Partial<StarRouteDependencies> = {}) {
@@ -27,6 +37,10 @@ export function createStarRoutes(overrides: Partial<StarRouteDependencies> = {})
     setPlanetOrbit,
     getGalaxyMap,
     listStars,
+    countNfts: (config) =>
+      createNftCounter(config.rpcUrl, parseNftContracts(process.env.SEASON_BONUS_NFT_CONTRACTS)),
+    getSeasonTwoWallet,
+    getSeasonTwoLeaderboard,
     // Callers pass explicit undefined for unset overrides; those must not clobber defaults.
     ...Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== undefined)),
   };
@@ -97,6 +111,41 @@ export function createStarRoutes(overrides: Partial<StarRouteDependencies> = {})
       return c.json({ stars: await deps.listStars(deps.getPrisma(config), getAddress(owner)) });
     } catch (error) {
       return fail(c, 'GET /api/stars', error);
+    }
+  });
+
+  app.get('/season2/wallets/:address', async (c) => {
+    const config = loadStarConfig(c);
+    if (config instanceof Response) return config;
+    const address = c.req.param('address');
+    if (!isAddress(address)) return c.json({ error: 'A valid wallet address is required.' }, 400);
+    try {
+      const view = await deps.getSeasonTwoWallet(
+        deps.getPrisma(config),
+        deps.countNfts(config),
+        getAddress(address),
+        deps.now(),
+      );
+      return c.json(view, 200, { 'Cache-Control': 'no-store' });
+    } catch (error) {
+      return fail(c, 'GET /api/season2/wallets/:address', error);
+    }
+  });
+
+  app.get('/season2/leaderboard', async (c) => {
+    const config = loadStarConfig(c);
+    if (config instanceof Response) return config;
+    try {
+      const rows = await deps.getSeasonTwoLeaderboard(
+        deps.getPrisma(config),
+        deps.countNfts(config),
+        deps.now(),
+      );
+      return c.json({ rows, asOf: deps.now().toISOString() }, 200, {
+        'Cache-Control': 'public, max-age=60',
+      });
+    } catch (error) {
+      return fail(c, 'GET /api/season2/leaderboard', error);
     }
   });
 
