@@ -31,10 +31,20 @@ export function Layout({
     active === 'planets' ? 'max-w-[1480px]' : active === 'play' ? 'max-w-[1440px]' : 'max-w-5xl';
   const mainBottomPadding =
     active === 'play' ? 'pb-[calc(env(safe-area-inset-bottom)+5rem)]' : 'pb-6';
+  // Galaxy is a full-bleed game view: on lg+ it fills the viewport under the nav (no page scroll,
+  // no footer, no max-width); below lg it stacks scene-first and the page scrolls.
+  const game = active === 'galaxy';
+  const mainClass = game
+    ? 'relative z-10 flex min-h-0 w-full min-w-0 flex-1 flex-col'
+    : `relative z-10 mx-auto min-w-0 w-full px-4 pt-6 ${mainBottomPadding} ${mainMaxWidth}`;
 
   return (
-    <div className="space-shell relative isolate min-h-screen text-[var(--text)]">
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]">
+    <div
+      className={`space-shell relative isolate min-h-screen text-[var(--text)] ${
+        game ? 'flex flex-col lg:h-dvh lg:min-h-0 lg:overflow-hidden' : ''
+      }`}
+    >
+      <header className="sticky top-0 z-30 shrink-0 border-b border-[var(--border)] bg-[var(--background)]">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <a
             href="/"
@@ -47,16 +57,12 @@ export function Layout({
         </div>
         <MobileWalletBar />
       </header>
-      <main
-        className={`relative z-10 mx-auto min-w-0 w-full px-4 pt-6 ${mainBottomPadding} ${mainMaxWidth}`}
-      >
-        {children}
-      </main>
-      <Footer />
+      <main className={mainClass}>{children}</main>
+      {!game && <Footer />}
       <MobileBottomNav active={active} onSelect={onSelect} />
       <div
         aria-hidden
-        className="md:hidden"
+        className="shrink-0 md:hidden"
         style={{ height: 'calc(env(safe-area-inset-bottom) + 64px)' }}
       />
     </div>

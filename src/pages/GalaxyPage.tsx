@@ -1,10 +1,13 @@
 import '@fontsource/instrument-serif/latin-400.css';
 import '@fontsource/instrument-serif/latin-400-italic.css';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Collapse } from 'pixelarticons/react/Collapse.js';
+import { Expand } from 'pixelarticons/react/Expand.js';
 import { useAccount } from 'wagmi';
 import { Button } from '@/components/common/Button';
 import { GalaxyMap } from '@/components/stars/GalaxyMap';
 import { StarForge } from '@/components/stars/StarForge';
+import { SeasonStanding } from '@/components/stars/SeasonStanding';
 import { StarSystemView } from '@/components/stars/StarSystemView';
 import { useBackendPlanets } from '@/hooks/useBackendPlanets';
 import { useServerStars } from '@/hooks/useServerStars';
@@ -51,6 +54,39 @@ function LoadError({
       </Button>
     </div>
   );
+}
+
+/** Fullscreen API on the galaxy stage: `f` toggles, Esc leaves (browser default). Absent on iOS Safari. */
+function useFullscreen() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(false);
+  const supported = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled);
+  const toggle = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void ref.current?.requestFullscreen().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!supported) return;
+    const onChange = () => setActive(document.fullscreenElement === ref.current);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'f' || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('input, textarea, select, [contenteditable="true"]')
+      )
+        return;
+      toggle();
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [supported, toggle]);
+
+  return { ref, active, supported, toggle };
 }
 
 export function GalaxyPage() {
@@ -162,10 +198,53 @@ export function GalaxyPage() {
     setSelected(systems.length + groups.length - 1);
   };
 
+  const fullscreen = useFullscreen();
+  const title = (
+    <div className="flex min-w-0 items-baseline gap-2">
+      <h1 className="font-['Instrument_Serif',serif] font-normal text-2xl leading-none text-[var(--text-primary)]">
+        Galaxy
+      </h1>
+      <p className="telemetry hidden text-[var(--text-secondary)] sm:block">Season 2 · Stars</p>
+    </div>
+  );
+  const actions = (
+    <>
+      <SeasonStanding address={address} />
+      {demo && (
+        <p
+          className="rounded-full border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--text-secondary)]"
+          title="Connect a wallet to forge Stars from your own planets"
+        >
+          <strong className="font-semibold text-[var(--text-primary)]">Demo</strong>
+          <span className="hidden xl:inline"> · connect a wallet to forge your own</span>
+        </p>
+      )}
+      {fullscreen.supported && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="!px-2 min-h-11 min-w-11"
+          onClick={fullscreen.toggle}
+          aria-label={fullscreen.active ? 'Exit full screen' : 'Full screen'}
+          aria-keyshortcuts="f"
+          title={fullscreen.active ? 'Exit full screen (F or Esc)' : 'Full screen (F)'}
+        >
+          {fullscreen.active ? (
+            <Collapse className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Expand className="h-4 w-4" aria-hidden="true" />
+          )}
+        </Button>
+      )}
+    </>
+  );
+
   let body: ReactNode;
+  /** The system view brings its own HUD (title + actions); other states get a plain header. */
+  let hud = false;
   if (!demo && (planetsQuery.isLoading || server.loading)) {
     body = (
-      <div className="card grid h-[560px] animate-pulse place-items-center text-sm text-[var(--text-secondary)]">
+      <div className="card grid h-[560px] animate-pulse place-items-center text-sm text-[var(--text-secondary)] lg:h-full">
         Loading your planets…
       </div>
     );
@@ -183,6 +262,7 @@ export function GalaxyPage() {
     );
   } else if (owned) {
     const slots = serverStars ? server.map : null;
+    hud = true;
     body = (
       <StarSystemView
         owned={owned}
@@ -198,12 +278,14 @@ export function GalaxyPage() {
         slots={slots}
         pending={pending}
         unfusable={unfusable}
+        title={title}
+        actions={actions}
         minimap={
           <GalaxyMap
             systems={systems}
             selected={current}
             onSelect={setSelected}
-            className="h-20"
+            className="h-full"
             slots={slots}
           />
         }
@@ -221,26 +303,14 @@ export function GalaxyPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="telemetry text-[var(--text-secondary)]">Season 2 · Stars</p>
-          <h1 className="font-['Instrument_Serif',serif] font-normal text-5xl leading-none text-[var(--text-primary)]">
-            Galaxy
-          </h1>
-        </div>
-        {demo && (
-          <p className="rounded-full border border-[var(--border)] px-3 py-1 text-xs text-[var(--text-secondary)]">
-            <strong className="font-semibold text-[var(--text-primary)]">Demo</strong> galaxy ·
-            connect a wallet to forge Stars from your own planets
-          </p>
-        )}
-      </header>
-
+    <div
+      ref={fullscreen.ref}
+      className="galaxy-stage relative flex min-h-0 w-full flex-1 flex-col bg-[var(--background)]"
+    >
       {serverError && (
         <div
           role="alert"
-          className="card-pad flex items-start justify-between gap-3 text-sm text-[var(--danger)]"
+          className="card-pad absolute inset-x-3 top-16 z-40 mx-auto flex max-w-xl items-start justify-between gap-3 text-sm text-[var(--danger)] shadow-2xl"
         >
           <p>{serverError}</p>
           <Button
@@ -256,7 +326,17 @@ export function GalaxyPage() {
         </div>
       )}
 
-      {body}
+      {hud ? (
+        body
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[max(1rem,env(safe-area-inset-left))] py-4">
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            {title}
+            <div className="flex items-center gap-2">{actions}</div>
+          </header>
+          {body}
+        </div>
+      )}
     </div>
   );
 }

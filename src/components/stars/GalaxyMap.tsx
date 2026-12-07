@@ -57,7 +57,7 @@ export function GalaxyMap({
             onClick={() => onSelect(index)}
             aria-label={`${CLASS_LABEL[star.starClass]}, ${star.rarity}`}
             aria-current={active ? 'true' : undefined}
-            className="absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-transform duration-150 ease-out active:scale-90"
+            className="absolute grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full transition-transform duration-150 ease-out active:scale-90"
             style={place(x, y)}
           >
             <span

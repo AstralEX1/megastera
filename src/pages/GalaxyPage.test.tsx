@@ -20,6 +20,9 @@ vi.mock('@/hooks/useWalletMining', () => ({
   useWalletMining: () => ({ data: { planets: mocks.mining } }),
 }));
 // Stars off at the server: the page stays on its local state, which these tests drive.
+vi.mock('@/hooks/useSeasonTwo', () => ({
+  useSeasonTwoWallet: () => ({ data: undefined }),
+}));
 vi.mock('@/hooks/useServerStars', () => ({
   useServerStars: () =>
     mocks.server ?? {

@@ -114,6 +114,17 @@
       0 calc(100% - 6px)
     );
   }
+  /* Season 2 galaxy HUD: translucent panels over the space scene. */
+  .hud-panel {
+    background: rgb(6 7 13 / 0.62);
+    border: 1px solid rgb(124 199 255 / 0.14);
+    border-radius: 14px;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .galaxy-stage:fullscreen {
+    overflow-y: auto;
+  }
   .space-shell {
     background-color: var(--background);
     background-image:
