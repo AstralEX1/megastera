@@ -100,9 +100,10 @@ describe('Galaxy page', () => {
 
     expect(within(forge).getByRole('status', { name: '5 of 5 selected' })).toBeInTheDocument();
     expect(within(forge).getByRole('list', { name: 'Rarity composition' })).toBeInTheDocument();
-    expect(within(forge).getByTitle('Core output per day')).toHaveTextContent(
-      /\/day now.*\/day (more|less)/,
+    expect(within(forge).getByText(/from the Star core/)).toHaveTextContent(
+      /\/day from the Star core/,
     );
+    expect(within(forge).getByText(/Free Planets mine nothing in Season 2/)).toBeInTheDocument();
     expect(within(forge).getByRole('list', { name: 'Rarity composition' })).toHaveTextContent(
       /Common.*Uncommon.*Epic.*Legendary/,
     );

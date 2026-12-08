@@ -73,10 +73,7 @@ export function MobileWalletBar() {
         return (
           <div className="flex items-center justify-between gap-2 border-t border-zinc-200 px-4 py-2 text-xs md:hidden dark:border-zinc-800">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span
-                className="font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] font-medium text-zinc-800 dark:text-zinc-200"
-                title={addr}
-              >
+              <span className="font-mono font-medium text-zinc-800 dark:text-zinc-200" title={addr}>
                 {shortenAddress(addr)}
               </span>
               <CopyButton value={addr} label="Copy address" className="h-3.5 w-3.5" />

@@ -51,10 +51,7 @@ export function ProfileCard() {
     <div className="hidden items-center gap-2 md:flex">
       {isConnected && address && (
         <div className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium dark:border-zinc-800 dark:bg-zinc-900">
-          <span
-            className="font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] text-zinc-700 dark:text-zinc-300"
-            title={address}
-          >
+          <span className="font-mono text-zinc-700 dark:text-zinc-300" title={address}>
             {shortenAddress(address)}
           </span>
           <CopyButton value={address} label="Copy address" className="h-4 w-4" />

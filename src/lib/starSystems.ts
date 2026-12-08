@@ -9,10 +9,10 @@ import {
   orbitSynergies,
   PLANETS_PER_ORBIT,
   PLANETS_PER_STAR,
-  planetTypeId,
   type PlanetStarBonus,
-  planetStarBonus,
   planetSpin,
+  planetStarBonus,
+  planetTypeId,
   STAR_ORBIT_ZONES,
   type Star,
   type StarClass,
@@ -26,7 +26,12 @@ import type { ServerStar } from './starApi';
 /** A Planet as the Stars UI sees it: fusion inputs plus what we need to draw it. */
 export type StarPlanet = FusionPlanet & { name: string; planet: BackendPlanet; demo: boolean };
 
-export type StoredPlacement = { planetId: string; starSeed: Hex; orbitIndex: number; assignedAt: number };
+export type StoredPlacement = {
+  planetId: string;
+  starSeed: Hex;
+  orbitIndex: number;
+  assignedAt: number;
+};
 export type StarState = { stars: { planetIds: string[] }[]; placements: StoredPlacement[] };
 
 export type OwnedSystem = {
@@ -39,12 +44,8 @@ export type OwnedSystem = {
 export type FusionPreview = {
   star: Star;
   planets: StarPlanet[];
-  /** What the five Planets mine today, micros/day. */
-  planetsMicros: bigint;
   coreMicros: bigint;
 };
-
-const MICROS = 1_000_000n;
 
 export { planetTypeId };
 
@@ -73,13 +74,15 @@ export function previewFusion(planets: readonly StarPlanet[]): FusionPreview {
   return {
     star,
     planets: [...planets],
-    planetsMicros: planets.reduce((sum, planet) => sum + planet.baseMineralsPerDay, 0n) * MICROS,
     coreMicros: star.coreMineralsPerDayMicros,
   };
 }
 
 /** Live preview for the forge; null until exactly five free Planets are picked. */
-export function forgePreview(free: readonly StarPlanet[], selectedIds: readonly string[]): FusionPreview | null {
+export function forgePreview(
+  free: readonly StarPlanet[],
+  selectedIds: readonly string[],
+): FusionPreview | null {
   const chosen = free.filter((planet) => selectedIds.includes(planet.id));
   return chosen.length === PLANETS_PER_STAR ? previewFusion(chosen) : null;
 }
@@ -145,11 +148,21 @@ export function orbitOccupancy(system: StarSystem, orbitIndex: number) {
 
 /** What a Planet would earn on an orbit once its transfer lands; null when the orbit is full. */
 export function placementPreview(system: StarSystem, planet: StarPlanet, orbitIndex: number) {
-  const placement = { planetId: planet.id, planetType: planet.planetType, orbitIndex, spin: planetSpin(planet.seed) };
+  const placement = {
+    planetId: planet.id,
+    planetType: planet.planetType,
+    orbitIndex,
+    spin: planetSpin(planet.seed),
+  };
   if (placementError(system, placement)) return null;
   const candidate = { ...system, placements: [...system.placements, placement] };
   // Right after assignment the Planet is in its Hohmann transfer; preview the arrived state.
-  const bonus = planetStarBonus({ system: candidate, planetId: planet.id, assignedAt: new Date(0), at: new Date(HOHMANN_TRANSFER_MS) });
+  const bonus = planetStarBonus({
+    system: candidate,
+    planetId: planet.id,
+    assignedAt: new Date(0),
+    at: new Date(HOHMANN_TRANSFER_MS),
+  });
   const before = orbitSynergies(system);
   const after = orbitSynergies(candidate);
   const gainedByOthers = system.placements.filter(
@@ -169,13 +182,21 @@ export function placedBonus(owned: OwnedSystem, planetId: string, now: Date): Pl
 }
 
 /** Best zone bonus with room left: used to seed the demo system. */
-function bestOrbit(starClass: StarClass, planetType: string, placements: readonly OrbitPlacement[]) {
+function bestOrbit(
+  starClass: StarClass,
+  planetType: string,
+  placements: readonly OrbitPlacement[],
+) {
   const zones = STAR_ORBIT_ZONES[starClass];
   let best = -1;
   zones.forEach((zone, index) => {
     const full = placements.filter((p) => p.orbitIndex === index).length >= PLANETS_PER_ORBIT;
     if (full) return;
-    if (best < 0 || zoneBonusBps(planetType, zone) > zoneBonusBps(planetType, zones[best] as OrbitZone)) best = index;
+    if (
+      best < 0 ||
+      zoneBonusBps(planetType, zone) > zoneBonusBps(planetType, zones[best] as OrbitZone)
+    )
+      best = index;
   });
   return best;
 }
@@ -211,38 +232,40 @@ const DEMO_SPECS: readonly [string, string, string, number][] = [
 ];
 
 /** Fixed fake Planets so /galaxy is viewable without a wallet. */
-export const DEMO_PLANETS: readonly StarPlanet[] = DEMO_SPECS.map(([name, planetType, rarity, base], index) => {
-  const seed = keccak256(stringToHex(`megastera-demo-planet-${index}`));
-  const planet: BackendPlanet = {
-    planetId: `demo-${index + 1}`,
-    chainId: 0,
-    ticketId: String(index + 1),
-    ownerAddress: '0x0000000000000000000000000000000000000000',
-    name,
-    seed,
-    traitsHash: seed,
-    generatorVersion: 3,
-    planetType,
-    terrain: 'simplex',
-    rarity,
-    satelliteCount: 0,
-    hasRing: false,
-    baseMineralsPerDay: String(base),
-    generatedAt: '2026-01-01T00:00:00.000Z',
-    status: 'READY',
-    gifHash: null,
-    gifUrl: '',
-    ticket: {
+export const DEMO_PLANETS: readonly StarPlanet[] = DEMO_SPECS.map(
+  ([name, planetType, rarity, base], index) => {
+    const seed = keccak256(stringToHex(`megastera-demo-planet-${index}`));
+    const planet: BackendPlanet = {
+      planetId: `demo-${index + 1}`,
+      chainId: 0,
       ticketId: String(index + 1),
-      drawingId: '1',
-      normals: [1, 2, 3, 4, 5].map((n) => ((n * 7 + index * 11) % 69) + 1),
-      bonusBall: (index % 25) + 1,
-      originTxHash: seed,
-      logIndex: String(index),
-    },
-  };
-  return toStarPlanet(planet, true);
-});
+      ownerAddress: '0x0000000000000000000000000000000000000000',
+      name,
+      seed,
+      traitsHash: seed,
+      generatorVersion: 3,
+      planetType,
+      terrain: 'simplex',
+      rarity,
+      satelliteCount: 0,
+      hasRing: false,
+      baseMineralsPerDay: String(base),
+      generatedAt: '2026-01-01T00:00:00.000Z',
+      status: 'READY',
+      gifHash: null,
+      gifUrl: '',
+      ticket: {
+        ticketId: String(index + 1),
+        drawingId: '1',
+        normals: [1, 2, 3, 4, 5].map((n) => ((n * 7 + index * 11) % 69) + 1),
+        bonusBall: (index % 25) + 1,
+        originTxHash: seed,
+        logIndex: String(index),
+      },
+    };
+    return toStarPlanet(planet, true);
+  },
+);
 
 export function demoStarState(): StarState {
   const fused = DEMO_PLANETS.slice(9, 14);
@@ -251,7 +274,8 @@ export function demoStarState(): StarState {
   for (const planet of DEMO_PLANETS.slice(0, 5)) {
     const current = placements.map((p) => ({ ...p, planetType: '' }));
     const orbitIndex = bestOrbit(star.starClass, planet.planetType, current);
-    if (orbitIndex >= 0) placements.push({ planetId: planet.id, starSeed: star.seed, orbitIndex, assignedAt: 0 });
+    if (orbitIndex >= 0)
+      placements.push({ planetId: planet.id, starSeed: star.seed, orbitIndex, assignedAt: 0 });
   }
   return { stars: [{ planetIds: fused.map((planet) => planet.id) }], placements };
 }
@@ -276,7 +300,10 @@ function isStarState(value: unknown): value is StarState {
   const state = value as StarState;
   return (
     Array.isArray(state.stars) &&
-    state.stars.every((star) => Array.isArray(star?.planetIds) && star.planetIds.every((id) => typeof id === 'string')) &&
+    state.stars.every(
+      (star) =>
+        Array.isArray(star?.planetIds) && star.planetIds.every((id) => typeof id === 'string'),
+    ) &&
     Array.isArray(state.placements) &&
     state.placements.every(
       (p) =>

@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!lib", "!contracts/out", "!contracts/cache"]
+    "includes": ["**", "!lib", "!contracts/out", "!contracts/cache", "!public/stars-preview.html"]
   },
   "css": {
     "parser": {

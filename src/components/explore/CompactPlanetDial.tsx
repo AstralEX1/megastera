@@ -122,7 +122,7 @@ export function CompactPlanetDial({
           '& .MuiSlider-markLabel': {
             top: 32,
             color: 'var(--text-secondary)',
-            fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+            fontFamily: 'var(--font-game)',
             fontSize: '0.875rem',
             fontWeight: 700,
             letterSpacing: '0.08em',

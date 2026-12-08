@@ -62,7 +62,7 @@ const BASE_PERIOD_S = 28;
 const TILT = 'rotateX(56deg)';
 const UPRIGHT = 'rotateX(-56deg)';
 const HOLO = '#7cc7ff';
-const SERIF = "font-['Instrument_Serif',serif] font-normal";
+const TITLE_FONT = 'font-pixel font-normal';
 
 function orbitRadius(index: number, count: number) {
   return count <= 1 ? INNER_R : INNER_R + (index * (OUTER_R - INNER_R)) / (count - 1);
@@ -192,7 +192,7 @@ export function StarSystemView({
   // Below lg: a scene-first stack (the page scrolls). lg+: a full-viewport HUD grid over the backdrop.
   return (
     <section
-      className="relative isolate flex flex-1 flex-col gap-3 overflow-clip px-[max(0.75rem,env(safe-area-inset-left))] py-3 lg:grid lg:min-h-0 lg:grid-cols-[auto_minmax(0,1fr)_minmax(300px,340px)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="relative isolate flex flex-1 flex-col gap-3 overflow-clip px-[max(0.75rem,env(safe-area-inset-left))] py-3 lg:grid lg:min-h-0 lg:grid-cols-[auto_minmax(0,1fr)_minmax(340px,26vw)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       aria-label="Star system"
     >
       <SpaceBackdrop seed={star.seed} glow={CLASS_COLOR[star.starClass]} className="-z-10" />
@@ -204,7 +204,7 @@ export function StarSystemView({
           <span aria-hidden="true" className="hidden h-6 w-px bg-[var(--border)] sm:block" />
         )}
         <h2
-          className={`${SERIF} flex items-center gap-2 text-2xl leading-none text-[var(--text-primary)]`}
+          className={`${TITLE_FONT} flex items-center gap-2 text-2xl leading-none text-[var(--text-primary)]`}
         >
           <Star
             className="h-5 w-5"
@@ -271,7 +271,7 @@ export function StarSystemView({
         open={listOpen}
         onToggle={() => setListOpen((value) => !value)}
         // Below lg it is the 'Orbits' tab of the stacked panel, so it sits after the tab bar.
-        className={`order-5 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:max-h-full lg:self-start ${
+        className={`order-5 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:max-h-full ${
           tab === 'orbits' ? '' : 'hidden lg:flex'
         }`}
       />
@@ -629,7 +629,7 @@ function OrbitList({
     <nav
       aria-label="Orbits"
       className={`hud-panel flex-col p-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
-        open ? 'lg:w-60' : 'lg:w-auto'
+        open ? 'lg:w-64 xl:w-72' : 'lg:w-auto'
       } ${className}`}
     >
       <div className="flex items-center gap-1">
@@ -691,7 +691,7 @@ function OrbitList({
                         >
                           <PlanetSprite planet={planet} className="h-6 w-6 shrink-0" />
                           <span
-                            className={`${SERIF} min-w-0 flex-1 truncate text-base leading-tight text-[var(--text-primary)]`}
+                            className={`${TITLE_FONT} min-w-0 flex-1 truncate text-base leading-tight text-[var(--text-primary)]`}
                           >
                             {planet.name}
                           </span>
@@ -753,7 +753,7 @@ function AtlasEntry({
   return (
     <div key={planet.id} className="star-pop space-y-3">
       {/* No plate behind the Planet: it floats over a faint projector ellipse, like the orbit map. */}
-      <div className="relative mx-auto w-36 pb-4">
+      <div className="relative mx-auto w-36 pb-4 lg:w-[min(14rem,60%)]">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-[8%] bottom-0 h-5 rounded-[50%]"
@@ -772,12 +772,12 @@ function AtlasEntry({
           Entry {String(entry).padStart(3, '0')} · {zone} orbit {orbitIndex + 1}
         </p>
         <h3
-          className={`${SERIF} line-clamp-2 break-words text-4xl leading-tight text-[var(--text-primary)]`}
+          className={`${TITLE_FONT} line-clamp-2 break-words text-4xl leading-tight text-[var(--text-primary)]`}
         >
           {planet.name}
         </h3>
         <p
-          className={`${SERIF} flex items-center gap-2 text-lg italic text-[var(--text-secondary)]`}
+          className={`${TITLE_FONT} flex items-center gap-2 text-lg italic text-[var(--text-secondary)]`}
         >
           {typeLabel(planet.planetType).toLowerCase()} world, {planet.rarity.toLowerCase()}
           <SpinIcon planet={planet} />
@@ -871,7 +871,7 @@ function PlacingPanel({
       <div className="mb-2 flex items-center gap-2 text-sm text-[var(--text-primary)]">
         <PlanetSprite planet={armed} animate className="h-8 w-8 shrink-0" />
         <p className="min-w-0 flex-1">
-          <strong className={`${SERIF} block truncate text-xl`}>Placing {armed.name}</strong>
+          <strong className={`${TITLE_FONT} block truncate text-xl`}>Placing {armed.name}</strong>
           <span className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
             {typeLabel(armed.planetType)} <SpinIcon planet={armed} />
           </span>

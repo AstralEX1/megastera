@@ -54,7 +54,7 @@
 .landing .circular-gallery-fallback-card figcaption {
   padding-top: 14px;
   color: var(--landing-mineral);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-game);
   font-size: 0.62rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
