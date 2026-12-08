@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { getAddress } from 'viem';
 import { SEASON_ONE_SNAPSHOT } from '../../shared/seasonOneSnapshot.js';
 import { BASE_CHAIN_ID } from './config.js';
-import { getSeasonTwoLeaderboard, getSeasonTwoWallet, parseNftContracts } from './seasonTwoStore.js';
+import {
+  getSeasonTwoLeaderboard,
+  getSeasonTwoWallet,
+  parseNftContracts,
+  SEASON_BONUS_NFT_CONTRACTS,
+} from './seasonTwoStore.js';
 import { createStarRoutes } from './starRoutes.js';
 
 const CHAMPION = SEASON_ONE_SNAPSHOT[0][0];
@@ -60,8 +65,11 @@ describe('Season 2 store', () => {
 describe('parseNftContracts', () => {
   it('accepts a comma list and rejects junk', () => {
     expect(parseNftContracts(' 0x833589fcd6edb6e08f4c7c32d4f71b54bda02913 ,')).toEqual([
+      ...SEASON_BONUS_NFT_CONTRACTS,
       '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
     ]);
+    // Megastera S1 is always on and deduplicated with env
+    expect(parseNftContracts('0xc0e635405a406e3170ed11e62333dae5e6881c67')).toEqual([...SEASON_BONUS_NFT_CONTRACTS]);
     expect(() => parseNftContracts('nope')).toThrow(/invalid address/);
   });
 });
