@@ -16,7 +16,7 @@
   isolation: isolate;
   background: var(--landing-void);
   color: var(--landing-dust);
-  font-family: Sora, ui-sans-serif, system-ui, sans-serif;
+  font-family: inherit;
 }
 
 .landing::before {
@@ -54,7 +54,7 @@
   padding: 10px 14px;
   background: var(--landing-mineral);
   color: var(--landing-void);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.65rem;
   font-weight: 700;
   text-decoration: none;
@@ -145,7 +145,7 @@
 .landing-micro-label {
   margin: 0;
   color: var(--landing-mineral);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.64rem;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -171,7 +171,7 @@
 .landing h1 em,
 .landing h2 em {
   color: var(--landing-mineral);
-  font-family: Bitram, Sora, sans-serif;
+  font-family: inherit;
   font-style: normal;
   font-weight: 400;
   letter-spacing: -0.045em;
@@ -223,14 +223,14 @@
 
 .landing-hero-title .landing-split-line-accent {
   color: var(--landing-mineral);
-  font-family: Bitram, Sora, sans-serif;
+  font-family: inherit;
   font-weight: 400;
   letter-spacing: -0.045em;
 }
 
 .landing-mechanics-heading .landing-split-line-accent {
   color: var(--landing-mineral);
-  font-family: Bitram, Sora, sans-serif;
+  font-family: inherit;
   font-weight: 400;
   letter-spacing: -0.045em;
 }
@@ -319,7 +319,7 @@
 .landing-live-jackpot-status,
 .landing-live-jackpot-drawing {
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
   letter-spacing: 0.1em;
   line-height: 1.5;
@@ -363,7 +363,7 @@
 .landing-live-jackpot-drawing-panel [role="timer"] {
   margin: 0;
   color: var(--landing-dust);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: clamp(1.25rem, 2.7vw, 2rem);
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -428,7 +428,7 @@
   background: var(--landing-mineral);
   color: var(--landing-void);
   cursor: pointer;
-  font-family: Sora, ui-sans-serif, system-ui, sans-serif;
+  font-family: inherit;
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -586,7 +586,7 @@
 .landing-megapot-ticket-price,
 .landing-megapot-ticket-id {
   color: var(--landing-dust);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -611,7 +611,7 @@
   background: var(--landing-graphite);
   color: var(--landing-dust);
   place-items: center;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.65rem;
   font-weight: 700;
 }
@@ -625,7 +625,7 @@
 
 .landing-ticket-visual strong {
   color: var(--landing-dust);
-  font-family: Bitram, Sora, sans-serif;
+  font-family: inherit;
   font-size: clamp(3.1rem, 6vw, 5.7rem);
   font-weight: 400;
   letter-spacing: -0.06em;
@@ -636,7 +636,7 @@
 .landing-ticket-visual-top,
 .landing-ticket-visual-bottom {
   color: var(--landing-mineral);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.6rem;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -820,7 +820,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--landing-dust);
-  font-family: Sora, ui-sans-serif, system-ui, sans-serif;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -833,7 +833,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.43rem;
   letter-spacing: 0.01em;
   line-height: 1.3;
@@ -846,7 +846,7 @@
   min-width: 0;
   gap: 6px;
   color: var(--landing-dust);
-  font-family: Sora, ui-sans-serif, system-ui, sans-serif;
+  font-family: inherit;
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1.2;
@@ -863,7 +863,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.43rem;
   letter-spacing: 0.08em;
   line-height: 1.35;
@@ -898,7 +898,7 @@
 
 .landing-mining-title-line.landing-split-line-accent {
   color: var(--landing-mineral);
-  font-family: Bitram, Sora, sans-serif;
+  font-family: inherit;
   font-weight: 400;
   letter-spacing: -0.045em;
 }
@@ -969,7 +969,7 @@
   align-items: center;
   gap: 8px;
   color: var(--landing-dust);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -996,7 +996,7 @@
   padding: 16px 18px;
   border-bottom: 1px solid rgb(244 247 255 / 0.16);
   color: var(--landing-mineral);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.58rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1030,7 +1030,7 @@
 
 .landing-mining-rank {
   color: var(--landing-mineral);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.68rem;
 }
 
@@ -1038,7 +1038,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.68rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1046,7 +1046,7 @@
 
 .landing-mining-standings-list strong {
   color: var(--landing-dust);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.72rem;
   font-weight: 700;
   white-space: nowrap;
@@ -1060,7 +1060,7 @@
   padding: 11px 18px;
   border-bottom: 1px solid rgb(244 247 255 / 0.12);
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
   letter-spacing: 0.12em;
 }
@@ -1082,7 +1082,7 @@
   display: grid;
   gap: 8px;
   color: var(--landing-dust);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.58rem;
 }
 
@@ -1170,7 +1170,7 @@
 
 .landing-faq-index {
   color: var(--landing-mineral);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.61rem;
   letter-spacing: 0.1em;
 }
@@ -1226,7 +1226,7 @@
   min-height: 90px;
   border-top: 1px solid rgb(244 247 255 / 0.13);
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.57rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1234,7 +1234,7 @@
 
 .landing-footer .landing-wordmark {
   color: var(--landing-dust);
-  font-family: Sora, ui-sans-serif, sans-serif;
+  font-family: inherit;
   font-size: 0.7rem;
 }
 
@@ -1575,7 +1575,7 @@
   border-left: 2px solid var(--landing-mineral);
   color: var(--landing-dust);
   background: rgb(5 7 8 / 0.84);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.58rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1608,7 +1608,7 @@
 .landing-planet-card-heading > span,
 .landing-planet-card-metrics {
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1633,7 +1633,7 @@
   gap: 14px;
   margin-top: 20px;
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
   letter-spacing: 0.12em;
 }
@@ -1762,7 +1762,7 @@
   justify-content: space-between;
   gap: 14px;
   color: var(--landing-mineral);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1873,7 +1873,7 @@
   gap: 8px;
   padding: 9px 8px 10px;
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.5rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1903,7 +1903,7 @@
   align-items: center;
   gap: 10px;
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.5rem;
   letter-spacing: 0.08em;
 }
@@ -1977,7 +1977,7 @@
   top: 7px;
   left: 0;
   color: var(--landing-haze);
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: inherit;
   font-size: 0.56rem;
 }
 

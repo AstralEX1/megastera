@@ -430,7 +430,7 @@ export default function CircularGallery({
   bend = 1.2,
   textColor = '#aeb9ff',
   borderRadius = 0,
-  font = '600 26px "JetBrains Mono"',
+  font = '600 26px Inter',
   scrollSpeed = 2,
   scrollEase = 0.06,
 }) {

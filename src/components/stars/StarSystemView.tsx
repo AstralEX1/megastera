@@ -62,7 +62,7 @@ const BASE_PERIOD_S = 28;
 const TILT = 'rotateX(56deg)';
 const UPRIGHT = 'rotateX(-56deg)';
 const HOLO = '#7cc7ff';
-const SERIF = "font-['Instrument_Serif',serif] font-normal";
+const SERIF = 'font-bold tracking-tight';
 
 function orbitRadius(index: number, count: number) {
   return count <= 1 ? INNER_R : INNER_R + (index * (OUTER_R - INNER_R)) / (count - 1);
@@ -192,7 +192,7 @@ export function StarSystemView({
   // Below lg: a scene-first stack (the page scrolls). lg+: a full-viewport HUD grid over the backdrop.
   return (
     <section
-      className="relative isolate flex flex-1 flex-col gap-3 overflow-clip px-[max(0.75rem,env(safe-area-inset-left))] py-3 lg:grid lg:min-h-0 lg:grid-cols-[auto_minmax(0,1fr)_minmax(300px,340px)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="relative isolate flex flex-1 flex-col gap-3 overflow-clip px-[max(0.75rem,env(safe-area-inset-left))] py-3 lg:grid lg:min-h-0 lg:grid-cols-[auto_minmax(0,1fr)_minmax(340px,26vw)] lg:grid-rows-[auto_minmax(0,1fr)_auto] lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       aria-label="Star system"
     >
       <SpaceBackdrop seed={star.seed} glow={CLASS_COLOR[star.starClass]} className="-z-10" />
@@ -271,7 +271,7 @@ export function StarSystemView({
         open={listOpen}
         onToggle={() => setListOpen((value) => !value)}
         // Below lg it is the 'Orbits' tab of the stacked panel, so it sits after the tab bar.
-        className={`order-5 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:max-h-full lg:self-start ${
+        className={`order-5 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:max-h-full ${
           tab === 'orbits' ? '' : 'hidden lg:flex'
         }`}
       />
@@ -629,7 +629,7 @@ function OrbitList({
     <nav
       aria-label="Orbits"
       className={`hud-panel flex-col p-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain ${
-        open ? 'lg:w-60' : 'lg:w-auto'
+        open ? 'lg:w-64 xl:w-72' : 'lg:w-auto'
       } ${className}`}
     >
       <div className="flex items-center gap-1">
@@ -753,7 +753,7 @@ function AtlasEntry({
   return (
     <div key={planet.id} className="star-pop space-y-3">
       {/* No plate behind the Planet: it floats over a faint projector ellipse, like the orbit map. */}
-      <div className="relative mx-auto w-36 pb-4">
+      <div className="relative mx-auto w-36 pb-4 lg:w-[min(14rem,60%)]">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-[8%] bottom-0 h-5 rounded-[50%]"

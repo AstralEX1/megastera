@@ -1,14 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Sora:wght@500;600;700;800&display=swap");
+/* One UI typeface for the whole game: Inter, with tabular figures so counters never jitter. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@font-face {
-  font-family: "Bitram";
-  src: url("/fonts/Bitram.ttf") format("truetype");
-  font-display: swap;
-}
 
 :root {
   --background: #030307;
@@ -45,6 +40,7 @@
     background: var(--bg);
     color: var(--text);
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   button,
   input,
@@ -59,11 +55,7 @@
 }
 
 @layer components {
-  .font-hud {
-    font-family: Sora, Inter, sans-serif;
-  }
   .telemetry {
-    font-family: "JetBrains Mono", ui-monospace, monospace;
     font-size: 0.68rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -77,7 +69,6 @@
     clip-path: none;
   }
   .sci-button {
-    font-family: Sora, Inter, sans-serif;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;

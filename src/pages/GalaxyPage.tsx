@@ -1,13 +1,11 @@
-import '@fontsource/instrument-serif/latin-400.css';
-import '@fontsource/instrument-serif/latin-400-italic.css';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Collapse } from 'pixelarticons/react/Collapse.js';
 import { Expand } from 'pixelarticons/react/Expand.js';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAccount } from 'wagmi';
 import { Button } from '@/components/common/Button';
 import { GalaxyMap } from '@/components/stars/GalaxyMap';
-import { StarForge } from '@/components/stars/StarForge';
 import { SeasonStanding } from '@/components/stars/SeasonStanding';
+import { StarForge } from '@/components/stars/StarForge';
 import { StarSystemView } from '@/components/stars/StarSystemView';
 import { useBackendPlanets } from '@/hooks/useBackendPlanets';
 import { useServerStars } from '@/hooks/useServerStars';
@@ -201,7 +199,7 @@ export function GalaxyPage() {
   const fullscreen = useFullscreen();
   const title = (
     <div className="flex min-w-0 items-baseline gap-2">
-      <h1 className="font-['Instrument_Serif',serif] font-normal text-2xl leading-none text-[var(--text-primary)]">
+      <h1 className="text-2xl font-bold tracking-tight leading-none text-[var(--text-primary)]">
         Galaxy
       </h1>
       <p className="telemetry hidden text-[var(--text-secondary)] sm:block">Season 2 · Stars</p>
