@@ -10,7 +10,6 @@ import { Button } from '@/components/common/Button';
 import type { GalaxySlot } from '@/lib/starApi';
 import {
   bulkFusionPreview,
-  type FusionPreview,
   forgePreview,
   type StarPlanet,
   toggleForgeSelection,
@@ -30,18 +29,6 @@ import {
 } from './starLabels';
 
 const ODDS_TOTAL = PLANETS_PER_STAR * 100;
-
-/** Output change of a fusion in plain words: "27.4 /day less". */
-function OutputDelta({ preview }: { preview: FusionPreview }) {
-  const delta = preview.coreMicros - preview.planetsMicros;
-  return (
-    <span
-      className={`whitespace-nowrap ${delta >= 0n ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}
-    >
-      {formatPerDay(delta >= 0n ? delta : -delta)} {delta >= 0n ? 'more' : 'less'}
-    </span>
-  );
-}
 
 /** Second step before planets are used up: what goes in, what comes out, and a way back. */
 function ConfirmFuse({
@@ -257,21 +244,13 @@ export function ForgePanel({
               <strong>{preview.star.rarity}</strong> star
             </Stat>
           </div>
-          <div
-            title="Core output per day"
-            className="space-y-0.5 text-xs text-[var(--text-secondary)]"
-          >
-            <p>Daily minerals</p>
-            <p className="flex flex-wrap items-baseline gap-x-1.5 text-sm text-[var(--text-primary)]">
-              <span className="text-[var(--text-secondary)]">
-                {formatPerDay(preview.planetsMicros)} now
-              </span>
-              <span aria-hidden="true">→</span>
-              <span className="sr-only">becomes</span>
-              <strong>{formatPerDay(preview.coreMicros)}</strong>
-              <span className="text-xs">
-                (<OutputDelta preview={preview} />)
-              </span>
+          <div className="space-y-0.5 text-xs text-[var(--text-secondary)]">
+            <p>Season 2 minerals</p>
+            <p className="text-sm text-[var(--text-primary)]">
+              <strong>{formatPerDay(preview.coreMicros)}</strong> from the Star core
+            </p>
+            <p>
+              Free Planets mine nothing in Season 2. Fused Planets leave your free list for good.
             </p>
           </div>
           <div>
@@ -398,7 +377,6 @@ export function ForgePanel({
                   <span className="block whitespace-nowrap text-[var(--text-primary)]">
                     {formatPerDay(group.coreMicros)}
                   </span>
-                  <OutputDelta preview={group} />
                 </span>
               </li>
             ))}

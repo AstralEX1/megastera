@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { SEASON_ONE_SNAPSHOT_AT } from '../../shared/seasonOneSnapshot.js';
 import {
   calculateCollectionProduction,
   calculateConstantRateSegment,
-  calculateHistoricalProduction,
   calculateHistoricalPlanetProduction,
+  calculateHistoricalProduction,
   calculateProductionSegments,
   collectionBonusBpsAt,
+  isMineralProductionPaused,
+  MINERAL_PRODUCTION_PAUSED_AT,
   type MineralCollectionPlanet,
 } from './mineralEconomy.js';
 
@@ -106,7 +109,9 @@ describe('Minerals Economy v2 temporal calculations', () => {
     const input = {
       planet,
       planets: [planet],
-      purchases: [{ planetId: planet.id, targetLevel: 1, bonusBpsAfter: 1_000, purchasedAt: purchaseAt }],
+      purchases: [
+        { planetId: planet.id, targetLevel: 1, bonusBpsAfter: 1_000, purchasedAt: purchaseAt },
+      ],
       anchor: ANCHOR,
     };
     const whole = calculateHistoricalPlanetProduction({ ...input, from: ANCHOR, to });
@@ -155,18 +160,20 @@ describe('Minerals Economy v2 temporal calculations', () => {
       activatedAt: ANCHOR,
     };
 
-    expect(calculateHistoricalPlanetProduction({
-      planet,
-      planets: [planet],
-      purchases: [],
-      pulseRounds: [
-        { settledAt: new Date('2026-08-11T00:00:00.000Z'), modifiersBps: { gaia: 5_000 } },
-        { settledAt: new Date('2026-08-12T00:00:00.000Z'), modifiersBps: { gaia: -2_500 } },
-      ],
-      from: ANCHOR,
-      to: new Date('2026-08-13T00:00:00.000Z'),
-      anchor: ANCHOR,
-    })).toBe(3_250_000n);
+    expect(
+      calculateHistoricalPlanetProduction({
+        planet,
+        planets: [planet],
+        purchases: [],
+        pulseRounds: [
+          { settledAt: new Date('2026-08-11T00:00:00.000Z'), modifiersBps: { gaia: 5_000 } },
+          { settledAt: new Date('2026-08-12T00:00:00.000Z'), modifiersBps: { gaia: -2_500 } },
+        ],
+        from: ANCHOR,
+        to: new Date('2026-08-13T00:00:00.000Z'),
+        anchor: ANCHOR,
+      }),
+    ).toBe(3_250_000n);
   });
 
   it('adds collection, permanent upgrade, and Pulse BPS in one rate calculation', () => {
@@ -178,20 +185,24 @@ describe('Minerals Economy v2 temporal calculations', () => {
       activatedAt: ANCHOR,
     }));
 
-    expect(calculateHistoricalPlanetProduction({
-      planet: planets[0] as MineralCollectionPlanet,
-      planets,
-      purchases: [{
-        planetId: 'one',
-        targetLevel: 1,
-        bonusBpsAfter: 1_000,
-        purchasedAt: ANCHOR,
-      }],
-      pulseRounds: [{ settledAt: ANCHOR, modifiersBps: { gaia: 2_000 } }],
-      from: ANCHOR,
-      to: new Date('2026-08-11T00:00:00.000Z'),
-      anchor: ANCHOR,
-    })).toBe(1_350_000n);
+    expect(
+      calculateHistoricalPlanetProduction({
+        planet: planets[0] as MineralCollectionPlanet,
+        planets,
+        purchases: [
+          {
+            planetId: 'one',
+            targetLevel: 1,
+            bonusBpsAfter: 1_000,
+            purchasedAt: ANCHOR,
+          },
+        ],
+        pulseRounds: [{ settledAt: ANCHOR, modifiersBps: { gaia: 2_000 } }],
+        from: ANCHOR,
+        to: new Date('2026-08-11T00:00:00.000Z'),
+        anchor: ANCHOR,
+      }),
+    ).toBe(1_350_000n);
   });
 
   it('clamps stacked Pulse debuffs so production cannot become negative', () => {
@@ -203,15 +214,17 @@ describe('Minerals Economy v2 temporal calculations', () => {
       activatedAt: ANCHOR,
     };
 
-    expect(calculateHistoricalPlanetProduction({
-      planet,
-      planets: [planet],
-      purchases: [],
-      pulseRounds: [{ settledAt: ANCHOR, modifiersBps: { gaia: -15_000 } }],
-      from: ANCHOR,
-      to: new Date('2026-08-11T00:00:00.000Z'),
-      anchor: ANCHOR,
-    })).toBe(0n);
+    expect(
+      calculateHistoricalPlanetProduction({
+        planet,
+        planets: [planet],
+        purchases: [],
+        pulseRounds: [{ settledAt: ANCHOR, modifiersBps: { gaia: -15_000 } }],
+        from: ANCHOR,
+        to: new Date('2026-08-11T00:00:00.000Z'),
+        anchor: ANCHOR,
+      }),
+    ).toBe(0n);
   });
 
   it('stops historical production at the Season 1 deadline', () => {
@@ -224,13 +237,15 @@ describe('Minerals Economy v2 temporal calculations', () => {
       activatedAt: from,
     };
 
-    expect(calculateHistoricalProduction({
-      planets: [planet],
-      purchases: [],
-      from,
-      to: new Date('2026-08-29T00:00:00.000Z'),
-      anchor: from,
-    })).toBe(60_000_000n);
+    expect(
+      calculateHistoricalProduction({
+        planets: [planet],
+        purchases: [],
+        from,
+        to: new Date('2026-08-29T00:00:00.000Z'),
+        anchor: from,
+      }),
+    ).toBe(60_000_000n);
   });
 
   it('activates collection bonuses at the historical third activation', () => {
@@ -297,5 +312,12 @@ describe('Minerals Economy v2 temporal calculations', () => {
         anchor: ANCHOR,
       }),
     ).toThrow('Production interval cannot end before it starts');
+  });
+});
+
+describe('Season 1 production and Star fusion', () => {
+  it('ends at the Season 1 snapshot, so Planets fused in Season 2 mine no Season 1 minerals', () => {
+    expect(MINERAL_PRODUCTION_PAUSED_AT).toBe(SEASON_ONE_SNAPSHOT_AT);
+    expect(isMineralProductionPaused(new Date(SEASON_ONE_SNAPSHOT_AT))).toBe(true);
   });
 });
