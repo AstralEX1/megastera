@@ -62,7 +62,7 @@ const BASE_PERIOD_S = 28;
 const TILT = 'rotateX(56deg)';
 const UPRIGHT = 'rotateX(-56deg)';
 const HOLO = '#7cc7ff';
-const SERIF = "font-['Instrument_Serif',serif] font-normal";
+const TITLE_FONT = 'font-pixel font-normal';
 
 function orbitRadius(index: number, count: number) {
   return count <= 1 ? INNER_R : INNER_R + (index * (OUTER_R - INNER_R)) / (count - 1);
@@ -204,7 +204,7 @@ export function StarSystemView({
           <span aria-hidden="true" className="hidden h-6 w-px bg-[var(--border)] sm:block" />
         )}
         <h2
-          className={`${SERIF} flex items-center gap-2 text-2xl leading-none text-[var(--text-primary)]`}
+          className={`${TITLE_FONT} flex items-center gap-2 text-2xl leading-none text-[var(--text-primary)]`}
         >
           <Star
             className="h-5 w-5"
@@ -691,7 +691,7 @@ function OrbitList({
                         >
                           <PlanetSprite planet={planet} className="h-6 w-6 shrink-0" />
                           <span
-                            className={`${SERIF} min-w-0 flex-1 truncate text-base leading-tight text-[var(--text-primary)]`}
+                            className={`${TITLE_FONT} min-w-0 flex-1 truncate text-base leading-tight text-[var(--text-primary)]`}
                           >
                             {planet.name}
                           </span>
@@ -772,12 +772,12 @@ function AtlasEntry({
           Entry {String(entry).padStart(3, '0')} · {zone} orbit {orbitIndex + 1}
         </p>
         <h3
-          className={`${SERIF} line-clamp-2 break-words text-4xl leading-tight text-[var(--text-primary)]`}
+          className={`${TITLE_FONT} line-clamp-2 break-words text-4xl leading-tight text-[var(--text-primary)]`}
         >
           {planet.name}
         </h3>
         <p
-          className={`${SERIF} flex items-center gap-2 text-lg italic text-[var(--text-secondary)]`}
+          className={`${TITLE_FONT} flex items-center gap-2 text-lg italic text-[var(--text-secondary)]`}
         >
           {typeLabel(planet.planetType).toLowerCase()} world, {planet.rarity.toLowerCase()}
           <SpinIcon planet={planet} />
@@ -871,7 +871,7 @@ function PlacingPanel({
       <div className="mb-2 flex items-center gap-2 text-sm text-[var(--text-primary)]">
         <PlanetSprite planet={armed} animate className="h-8 w-8 shrink-0" />
         <p className="min-w-0 flex-1">
-          <strong className={`${SERIF} block truncate text-xl`}>Placing {armed.name}</strong>
+          <strong className={`${TITLE_FONT} block truncate text-xl`}>Placing {armed.name}</strong>
           <span className="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
             {typeLabel(armed.planetType)} <SpinIcon planet={armed} />
           </span>

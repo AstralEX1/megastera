@@ -427,7 +427,7 @@ export function StarForge({
   return (
     <section className="card" aria-label="Star forge">
       <header className="border-b border-[var(--border)] px-4 py-3">
-        <h2 className="font-['Instrument_Serif',serif] font-normal flex items-center gap-2 text-2xl text-[var(--text-primary)]">
+        <h2 className="font-pixel font-normal flex items-center gap-2 text-2xl text-[var(--text-primary)]">
           <GitMerge className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
           Star forge
         </h2>
@@ -461,7 +461,7 @@ export function StarForge({
                   >
                     <PlanetSprite planet={planet} animate={on} className="h-11 w-11 shrink-0" />
                     <span className="min-w-0">
-                      <span className="font-['Instrument_Serif',serif] font-normal flex items-center gap-1 truncate text-base text-[var(--text-primary)]">
+                      <span className="font-pixel font-normal flex items-center gap-1 truncate text-base text-[var(--text-primary)]">
                         <DiamondGem
                           className="h-3 w-3 shrink-0"
                           style={{

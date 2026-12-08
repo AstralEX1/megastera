@@ -201,7 +201,7 @@ export function GalaxyPage() {
   const fullscreen = useFullscreen();
   const title = (
     <div className="flex min-w-0 items-baseline gap-2">
-      <h1 className="font-['Instrument_Serif',serif] font-normal text-2xl leading-none text-[var(--text-primary)]">
+      <h1 className="font-pixel font-normal text-2xl leading-none text-[var(--text-primary)]">
         Galaxy
       </h1>
       <p className="telemetry hidden text-[var(--text-secondary)] sm:block">Season 2 · Stars</p>
