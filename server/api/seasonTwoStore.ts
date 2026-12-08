@@ -16,7 +16,9 @@ const SEASON_ONE_END = new Date(SEASON_ONE_SNAPSHOT_AT);
 const ERC721_BALANCE_ABI = parseAbi(['function balanceOf(address owner) view returns (uint256)']);
 
 /** NFT collections (ERC-721 on Base) whose holders get the Season 2 NFT bonus. Env adds more without a deploy of code. */
-export const SEASON_BONUS_NFT_CONTRACTS: readonly Address[] = [];
+export const SEASON_BONUS_NFT_CONTRACTS: readonly Address[] = [
+  '0xc0E635405A406E3170Ed11e62333dAE5e6881c67', // Megastera S1, opensea.io/collection/megastera-s1
+];
 
 export function parseNftContracts(raw: string | undefined): Address[] {
   const fromEnv = (raw ?? '')
