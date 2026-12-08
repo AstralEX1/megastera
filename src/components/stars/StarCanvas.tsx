@@ -32,7 +32,7 @@ export function StarCanvas({
   seed: Hex;
   starClass: StarClass;
   rarity: StarRarity;
-  /** When given, heavier stars draw bigger (0.70x to 1.20x). */
+  /** When given, heavier stars draw bigger (0.70x to 1.20x, then +-12% per seed). */
   mass?: number;
   className?: string;
 }) {
@@ -90,7 +90,7 @@ export function StarCanvas({
       pixels: { value: b.pixels },
       time_speed: { value: b.timeSpeed },
       size: { value: b.size },
-      circle_amount: { value: b.circleAmount },
+      circle_amount: { value: palette.coronaAmount },
       circle_size: { value: b.circleSize * palette.coronaSize },
       colors: { value: [[...palette.blob]] },
     });
@@ -100,6 +100,7 @@ export function StarCanvas({
       time_speed: { value: c.timeSpeed },
       size: { value: c.size },
       TILES: { value: c.tiles },
+      core_cells: { value: palette.coreCells },
       n_colors: { value: 4 },
       colors: { value: palette.core.map((color) => [...color]) },
     });
@@ -108,10 +109,10 @@ export function StarCanvas({
         uScale: { value: 1 },
         pixels: { value: f.pixels },
         time_speed: { value: f.timeSpeed },
-        size: { value: f.size },
+        size: { value: palette.flareSize },
         OCTAVES: { value: f.octaves },
         scale: { value: f.scale },
-        circle_amount: { value: f.circleAmount },
+        circle_amount: { value: palette.flareAmount },
         circle_scale: { value: f.circleScale },
         storm_width: { value: palette.stormWidth },
         storm_dither_width: { value: f.stormDitherWidth },
@@ -137,7 +138,7 @@ export function StarCanvas({
     const start = performance.now();
     const draw = (now: number) => {
       // Planet.gd starts its clock at 1000s.
-      const seconds = 1000 + (now - start) / 1000;
+      const seconds = 1000 + ((now - start) / 1000) * palette.speed;
       blobs.program.uniforms.time.value = starLayerTime('blobs', seconds);
       core.program.uniforms.time.value = starLayerTime('core', seconds);
       for (const mesh of flares)
@@ -163,7 +164,8 @@ export function StarCanvas({
       className={`relative aspect-square ${className}`}
       data-star-canvas={glReady ? 'webgl' : 'static'}
       style={{
-        transform: mass === undefined ? undefined : `scale(${starScale(mass)})`,
+        transform:
+          mass === undefined ? undefined : `scale(${starScale(mass) * palette.sizeJitter})`,
       }}
     >
       {glow > 0 && (

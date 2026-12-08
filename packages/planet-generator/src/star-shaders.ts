@@ -29,6 +29,19 @@ export type StarPalette = {
   coronaSize: number;
   /** Per-seed layer rotation, radians. */
   rotation: number;
+  /** Name of the STAR_RAMPS entry the core uses. */
+  ramp: string;
+  /** Multiplies starScale(mass): same-mass stars differ by up to +-12%. */
+  sizeJitter: number;
+  /** Core granulation: cell count of the coarse layer (the fine layer is 2x). */
+  coreCells: number;
+  /** StarBlobs circle_amount. */
+  coronaAmount: number;
+  /** StarFlares circle_amount and size. */
+  flareAmount: number;
+  flareSize: number;
+  /** Animation clock multiplier. */
+  speed: number;
 };
 
 /** Star.tscn defaults. `timeScale` is Planet.gd get_multiplier() * Star.gd update_time() factor. */
@@ -166,6 +179,7 @@ export const STAR_CORE_FRAGMENT_SHADER = /* glsl */ `${COMMON}
 uniform vec3 colors[4];
 uniform int n_colors;
 uniform float TILES;
+uniform float core_cells;
 
 vec2 Hash2(vec2 p) {
   float r = 523.0 * sin(dot(p, vec2(53.3158, 43.6143)));
@@ -202,8 +216,8 @@ void main() {
   pixelized = rotate(pixelized, rotation);
   pixelized = spherify(pixelized);
 
-  float n = Cells(pixelized - vec2(time * time_speed * 2.0, 0.0), 10.0);
-  n *= Cells(pixelized - vec2(time * time_speed * 1.0, 0.0), 20.0);
+  float n = Cells(pixelized - vec2(time * time_speed * 2.0, 0.0), core_cells);
+  n *= Cells(pixelized - vec2(time * time_speed * 1.0, 0.0), core_cells * 2.0);
   n *= 2.0;
   n = clamp(n, 0.0, 1.0);
   if (dith) {
@@ -284,67 +298,6 @@ void main() {
 }
 `;
 
-type Ramp4 = readonly [number, number, number, number];
-type ClassStyle = {
-  center: number;
-  spread: number;
-  saturation: number;
-  minSat: number;
-  cap: Ramp4;
-  floor: Ramp4;
-  /** Hue shift per ramp step: hot steps lean one way, shadows the other. */
-  hueStep: number;
-  /** How far the hottest step is lifted toward white. */
-  hotLift: number;
-};
-/**
- * Per-class look: hue band (HSL degrees), saturation multiplier and floor, and a per-ramp-step
- * lightness cap. Bands no longer touch (red 356-20, yellow 38-54, white desaturated, blue 208-228),
- * white keeps its whole ramp bright so it never reads as grey, red dwarfs stay dim and deep.
- */
-const CLASS_STYLE: Readonly<Record<StarShaderClass, ClassStyle>> = {
-  'red-dwarf': {
-    center: 8,
-    spread: 12,
-    saturation: 1,
-    minSat: 0.85,
-    cap: [0.8, 0.6, 0.44, 0.28],
-    floor: [0, 0.4, 0.28, 0.15],
-    hueStep: 7,
-    hotLift: 0.35,
-  },
-  yellow: {
-    center: 46,
-    spread: 8,
-    saturation: 1,
-    minSat: 0.8,
-    cap: [1, 0.74, 0.58, 0.42],
-    floor: [0, 0.55, 0.42, 0.3],
-    hueStep: 5,
-    hotLift: 0.55,
-  },
-  white: {
-    center: 215,
-    spread: 35,
-    saturation: 0.35,
-    minSat: 0.6,
-    cap: [1, 0.93, 0.85, 0.75],
-    floor: [0.9, 0.8, 0.68, 0.56],
-    hueStep: 0,
-    hotLift: 0.8,
-  },
-  'blue-giant': {
-    center: 218,
-    spread: 10,
-    saturation: 1,
-    minSat: 0.85,
-    cap: [1, 0.68, 0.54, 0.4],
-    floor: [0, 0, 0, 0],
-    hueStep: -4,
-    hotLift: 0.4,
-  },
-};
-
 /** Rarity ladder: every step is visible (glow px is for the UI's CSS drop-shadow), Legendary adds a second, angle-offset flare layer. */
 export const RARITY_FX: Readonly<
   Record<
@@ -363,11 +316,69 @@ export function starScale(mass: number): number {
   return 0.7 + (0.5 * Math.log(Math.min(42, Math.max(5, mass)) / 5)) / Math.log(42 / 5);
 }
 
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-const darkened = (color: Rgb, amount: number): Rgb => [
-  color[0] * (1 - amount),
-  color[1] * (1 - amount),
-  color[2] * (1 - amount),
+export type StarRamp = {
+  name: string;
+  /** Lospec palette the four colours are taken from, verbatim: https://lospec.com/palette-list */
+  source: string;
+  colors: readonly [string, string, string, string];
+};
+
+const ramp = (name: string, source: string, ...colors: string[]): StarRamp => ({
+  name,
+  source,
+  colors: colors as unknown as StarRamp['colors'],
+});
+
+/** Ready-made core ramps (bright to dark), six per class; the star seed picks one. */
+export const STAR_RAMPS: Readonly<Record<StarShaderClass, readonly StarRamp[]>> = {
+  'red-dwarf': [
+    ramp('Ember', 'Endesga 32', 'f77622', 'e43b44', 'a22633', '3e2731'),
+    ramp('Coal', 'Resurrect 64', 'f57d4a', 'e83b3b', 'ae2334', '6e2727'),
+    ramp('Garnet', 'Journey', 'ff9757', 'd41e3c', '9b0e3e', '450c28'),
+    ramp('Brick', 'AAP-64', 'f5a097', 'df3e23', 'b4202a', '73172d'),
+    ramp('Ruby', 'Apollo', 'cf573c', 'a53030', '752438', '341c27'),
+    ramp('Dusk', 'Sweetie 16', 'ef7d57', 'b13e53', '5d275d', '1a1c2c'),
+  ],
+  yellow: [
+    ramp('Sun', 'Endesga 32', 'fee761', 'feae34', 'f77622', 'be4a2f'),
+    ramp('Amber', 'Resurrect 64', 'fbff86', 'f9c22b', 'f79617', 'cd683d'),
+    ramp('Lemon', 'AAP-64', 'fffc40', 'ffd541', 'f9a31b', 'fa6a0a'),
+    ramp('Peach', 'Journey', 'f8ffb8', 'ffb84a', 'ed7b39', '9c341a'),
+    ramp('Honey', 'Apollo', 'e7d5b3', 'e8c170', 'de9e41', 'be772b'),
+    ramp('Marigold', 'Sweetie 16', 'f4f4f4', 'ffcd75', 'ef7d57', 'b13e53'),
+  ],
+  white: [
+    ramp('Frost', 'Endesga 32', 'ffffff', 'c0cbdc', '8b9bb4', '5a6988'),
+    ramp('Pearl', 'AAP-64', 'e3e6ff', 'b9bffb', '849be4', '588dbe'),
+    ramp('Silver', 'AAP-64', 'dae0ea', 'b3b9d1', '8b93af', '6d758d'),
+    ramp('Ash', 'Apollo', 'ebede9', 'c7cfcc', 'a8b5b2', '819796'),
+    ramp('Ice', 'Journey', 'faffff', 'c7d4e1', '928fb8', '5b537d'),
+    ramp('Mist', 'Resurrect 64', 'ffffff', 'c7dcd0', '9babb2', '7f708a'),
+  ],
+  'blue-giant': [
+    ramp('Azure', 'Endesga 32', '2ce8f5', '0099db', '124e89', '262b44'),
+    ramp('Sky', 'Resurrect 64', '8fd3ff', '4d9be6', '4d65b4', '484a77'),
+    ramp('Neon', 'Sweetie 16', '73eff7', '41a6f6', '3b5dc9', '29366f'),
+    ramp('Abyss', 'Journey', '78d7ff', '488bd4', '144491', '032769'),
+    ramp('Cobalt', 'AAP-64', 'b9bffb', '249fde', '285cc4', '143464'),
+    ramp('Lagoon', 'Apollo', '73bed3', '4f8fba', '3c5e8b', '253a5e'),
+  ],
+};
+
+/** Per-seed pattern choices; one draw each, independent of rarity. */
+export const STAR_VARIETY = {
+  coreCells: [6, 10, 16],
+  coronaAmount: [2, 3, 4],
+  coronaSize: [0.85, 1, 1.2],
+  flareAmount: [2, 3],
+  flareSize: [1.2, 1.6, 2.2],
+  stormOffset: [-0.03, 0, 0.04],
+} as const;
+
+const hexToRgb = (hex: string): Rgb => [
+  Number.parseInt(hex.slice(0, 2), 16) / 255,
+  Number.parseInt(hex.slice(2, 4), 16) / 255,
+  Number.parseInt(hex.slice(4, 6), 16) / 255,
 ];
 const lightened = (color: Rgb, amount: number): Rgb => [
   color[0] + (1 - color[0]) * amount,
@@ -375,75 +386,33 @@ const lightened = (color: Rgb, amount: number): Rgb => [
   color[2] + (1 - color[2]) * amount,
 ];
 
-function rgbToHsl([r, g, b]: Rgb): [number, number, number] {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  if (max === min) return [0, 0, l];
-  const d = max - min;
-  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  const h =
-    max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [h * 60, s, l];
-}
-
-function hslToRgb(h: number, s: number, l: number): Rgb {
-  const k = (n: number) => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
-  return [f(0), f(8), f(4)];
-}
-
-/**
- * Port of Planet.gd _generate_new_colorscheme + Star.gd randomize_colors, driven by the
- * star seed instead of Godot's global RNG, then pulled into the star class's hue band.
- */
+/** Seed picks a class ramp plus size and pattern variants; rarity only adds flare, corona and glow. */
 export function deriveStarPalette(
   seed: Hex,
   starClass: StarShaderClass,
   rarity: StarShaderRarity,
 ): StarPalette {
   const rng = namedVisualRandom(seed, 'star-palette');
-  const nColors = 4;
-  const hueDiff = rng.float(0.2, 0.4);
-  const saturation = 2.0;
-  const a = 0.5;
-  const b = 0.5 * saturation;
-  const c = [rng.float(0.5, 1.5), rng.float(0.5, 1.5), rng.float(0.5, 1.5)].map((v) => v * hueDiff);
-  const dScale = [rng.float(0, 1), rng.float(0, 1), rng.float(0, 1)];
-  const dMul = rng.float(1, 3);
-  const d = dScale.map((v) => v * dMul);
-  const n = Math.max(1, nColors - 1);
-  const channel = (ch: number, i: number) => a + b * Math.cos(6.28318 * (c[ch] * (i / n) + d[ch]));
-  const seedColors: Rgb[] = [];
-  for (let i = 0; i < nColors; i += 1)
-    seedColors.push([channel(0, i), channel(1, i), channel(2, i)]);
-
-  const band = CLASS_STYLE[starClass];
-  const cols = seedColors.map((color, i) => {
-    let next = darkened(color, (i / 4) * 0.9);
-    next = lightened(next, (1 - i / 4) * 0.8);
-    const [h, s, l] = rgbToHsl([clamp01(next[0]), clamp01(next[1]), clamp01(next[2])]);
-    // Pixel-art hue shift: hot steps lean warmer/paler, shadows deeper (no olive yellows, no brown reds).
-    const hue = band.center + ((h / 360) * 2 - 1) * band.spread + (1.5 - i) * band.hueStep;
-    return hslToRgb(
-      (hue + 360) % 360,
-      clamp01(Math.max(s, band.minSat) * band.saturation),
-      Math.min(Math.max(l, band.floor[i] as number), band.cap[i] as number),
-    );
-  });
-  const core = [lightened(cols[0], band.hotLift), cols[1], cols[2], cols[3]] as const;
-
+  const pick = <T>(items: readonly T[]): T => items[rng.int(0, items.length)] as T;
+  const chosen = pick(STAR_RAMPS[starClass]);
+  const core = chosen.colors.map(hexToRgb) as unknown as StarPalette['core'];
   const fx = RARITY_FX[rarity];
   return {
+    ramp: chosen.name,
     // Corona keeps the class tint instead of the near-white hot spot.
     blob: lightened(core[1], 0.3),
     core,
     flares: [lightened(core[1], fx.flareLift), lightened(core[0], fx.flareLift)],
     shaderSeed: rng.int(100, 1000) / 100,
     flareLayers: fx.layers,
-    stormWidth: fx.stormWidth,
-    coronaSize: fx.corona,
+    stormWidth: fx.stormWidth + pick(STAR_VARIETY.stormOffset),
+    coronaSize: fx.corona * pick(STAR_VARIETY.coronaSize),
     rotation: rng.float(0, Math.PI * 2),
+    sizeJitter: rng.float(0.88, 1.12),
+    coreCells: pick(STAR_VARIETY.coreCells),
+    coronaAmount: pick(STAR_VARIETY.coronaAmount),
+    flareAmount: pick(STAR_VARIETY.flareAmount),
+    flareSize: pick(STAR_VARIETY.flareSize),
+    speed: rng.float(0.6, 1.6),
   };
 }

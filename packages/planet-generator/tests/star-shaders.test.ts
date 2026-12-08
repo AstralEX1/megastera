@@ -6,6 +6,8 @@ import {
   STAR_BLOBS_FRAGMENT_SHADER,
   STAR_CORE_FRAGMENT_SHADER,
   STAR_FLARES_FRAGMENT_SHADER,
+  STAR_RAMPS,
+  STAR_VARIETY,
   type StarPalette,
   type StarShaderRarity,
   starLayerTime,
@@ -177,6 +179,27 @@ describe('star palette', () => {
     );
   });
 
+  it('uses ready ramps of its own class and spreads size and pattern by seed', () => {
+    for (const c of CLASSES) {
+      const ps = MANY.map((seed) => deriveStarPalette(seed, c, 'Common'));
+      const names = STAR_RAMPS[c].map((r) => r.name);
+      for (const p of ps) {
+        expect(names).toContain(p.ramp);
+        expect(p.sizeJitter).toBeGreaterThanOrEqual(0.88);
+        expect(p.sizeJitter).toBeLessThan(1.12);
+        expect(p.speed).toBeGreaterThanOrEqual(0.6);
+        expect(p.speed).toBeLessThan(1.6);
+        expect(STAR_VARIETY.coreCells).toContain(p.coreCells);
+        expect(STAR_VARIETY.coronaAmount).toContain(p.coronaAmount);
+        expect(STAR_VARIETY.flareAmount).toContain(p.flareAmount);
+        expect(STAR_VARIETY.flareSize).toContain(p.flareSize);
+      }
+      // 60 seeds hit most ramps and every grain size.
+      expect(new Set(ps.map((p) => p.ramp)).size).toBeGreaterThanOrEqual(5);
+      expect(new Set(ps.map((p) => p.coreCells)).size).toBe(STAR_VARIETY.coreCells.length);
+    }
+  });
+
   it('scales stars by mass, monotone from red dwarf to blue giant', () => {
     expect(starScale(5)).toBeCloseTo(0.7);
     expect(starScale(42)).toBeCloseTo(1.2);
@@ -188,6 +211,7 @@ describe('star palette', () => {
 describe('star shaders', () => {
   it('seeds the core cell pattern', () => {
     expect(STAR_CORE_FRAGMENT_SHADER).toMatch(/Hash2\([^;]*seed/);
+    expect(STAR_CORE_FRAGMENT_SHADER).toContain('core_cells * 2.0');
   });
 
   it('are WebGL1-safe: constant loop bounds, no Godot-only built-ins', () => {

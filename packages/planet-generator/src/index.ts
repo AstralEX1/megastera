@@ -39,7 +39,13 @@ export {
   deserializePlanetDescriptor,
   serializePlanetDescriptor,
 } from './serialization.js';
-export type { Rgb, StarPalette, StarShaderClass, StarShaderRarity } from './star-shaders.js';
+export type {
+  Rgb,
+  StarPalette,
+  StarRamp,
+  StarShaderClass,
+  StarShaderRarity,
+} from './star-shaders.js';
 export {
   deriveStarPalette,
   RARITY_FX,
@@ -47,6 +53,8 @@ export {
   STAR_CORE_FRAGMENT_SHADER,
   STAR_FLARES_FRAGMENT_SHADER,
   STAR_LAYER_PARAMS,
+  STAR_RAMPS,
+  STAR_VARIETY,
   STAR_VERTEX_SHADER,
   starLayerTime,
   starScale,
