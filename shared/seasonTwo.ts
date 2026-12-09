@@ -8,7 +8,7 @@ import {
 } from './stars.js';
 
 /**
- * Season 2 production: Stars and the Planets on their orbits mine Season 2 minerals.
+ * Season 2 production: Stars and the Planets on their orbits mine Season 2 minerals; free Planets mine at half rate.
  * Pure and history-based (fusedAt, assignedAt, removedAt), so no ledger or cron is needed.
  */
 
@@ -152,6 +152,57 @@ export function systemAccruedMicros(
   return total;
 }
 
+/** Season 2 opened with the first Star fusions; free Planets mine from here on. */
+export const SEASON_TWO_STARTS_AT = '2026-12-09T00:00:00.000Z';
+/** A free ("rogue") Planet mines this share of its base output: everyone with a Planet plays, but a Star or an orbit always pays more. */
+export const ROGUE_OUTPUT_BPS = 5_000;
+
+export type SeasonTwoPlanet = {
+  id: string;
+  baseMineralsPerDay: bigint;
+  upgradeBonusBps?: number;
+  generatedAt: Date;
+  /** When the Planet was fused into a Star; it stops being free then. */
+  fusedAt: Date | null;
+};
+
+const SEASON_TWO_START_MS = Date.parse(SEASON_TWO_STARTS_AT);
+
+function rogueRatePerDayMicros(planet: SeasonTwoPlanet): bigint {
+  return (
+    (planet.baseMineralsPerDay *
+      MICROS_PER_MINERAL *
+      (BPS + BigInt(planet.upgradeBonusBps ?? 0)) *
+      BigInt(ROGUE_OUTPUT_BPS)) /
+    (BPS * BPS)
+  );
+}
+
+/** A free Planet's output from the season start (or its birth) until it is fused, minus its time on any orbit. */
+export function rogueAccruedMicros(
+  planet: SeasonTwoPlanet,
+  orbits: readonly SeasonTwoOrbit[],
+  at: Date,
+): bigint {
+  const start = Math.max(SEASON_TWO_START_MS, planet.generatedAt.getTime());
+  const end = Math.min(at.getTime(), planet.fusedAt?.getTime() ?? Number.POSITIVE_INFINITY);
+  if (end <= start) return 0n;
+  // A Planet holds at most one orbit at a time, so its orbit intervals never overlap.
+  let free = end - start;
+  for (const orbit of orbits) {
+    if (orbit.planetId !== planet.id) continue;
+    const from = Math.max(start, orbit.assignedAt.getTime());
+    const to = Math.min(end, orbit.removedAt?.getTime() ?? Number.POSITIVE_INFINITY);
+    if (to > from) free -= to - from;
+  }
+  return (rogueRatePerDayMicros(planet) * BigInt(free)) / MS_PER_DAY;
+}
+
+const isFreeAt = (planet: SeasonTwoPlanet, orbits: readonly SeasonTwoOrbit[], at: number) =>
+  at >= Math.max(SEASON_TWO_START_MS, planet.generatedAt.getTime()) &&
+  (planet.fusedAt === null || at < planet.fusedAt.getTime()) &&
+  !orbits.some((orbit) => orbit.planetId === planet.id && activeAt(orbit, at));
+
 export function applySeasonBonus(micros: bigint, bonusBps: number): bigint {
   return (micros * (BPS + BigInt(bonusBps))) / BPS;
 }
@@ -161,12 +212,15 @@ export type SeasonTwoStanding = {
   accruedMicros: bigint;
   starCount: number;
   orbitingPlanets: number;
+  freePlanets: number;
 };
 
 /** Wallet totals with the bonus applied. shortcut: the current bonus also scales past output; snapshot bonuses over time if NFTs start trading around season end. */
 export function seasonTwoStanding(input: {
   stars: readonly SeasonTwoStar[];
   orbits: readonly SeasonTwoOrbit[];
+  /** Every Planet the wallet owns; the free ones mine at ROGUE_OUTPUT_BPS. */
+  planets?: readonly SeasonTwoPlanet[];
   bonusBps: number;
   at: Date;
 }): SeasonTwoStanding {
@@ -177,10 +231,19 @@ export function seasonTwoStanding(input: {
     accrued += systemAccruedMicros(star, input.orbits, input.at);
   }
   const t = input.at.getTime();
+  let freePlanets = 0;
+  for (const planet of input.planets ?? []) {
+    accrued += rogueAccruedMicros(planet, input.orbits, input.at);
+    if (isFreeAt(planet, input.orbits, t)) {
+      freePlanets += 1;
+      rate += rogueRatePerDayMicros(planet);
+    }
+  }
   return {
     ratePerDayMicros: applySeasonBonus(rate, input.bonusBps),
     accruedMicros: applySeasonBonus(accrued, input.bonusBps),
     starCount: input.stars.length,
     orbitingPlanets: input.orbits.filter((orbit) => activeAt(orbit, t)).length,
+    freePlanets,
   };
 }

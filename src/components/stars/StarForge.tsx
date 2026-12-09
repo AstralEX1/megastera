@@ -250,7 +250,7 @@ export function ForgePanel({
               <strong>{formatPerDay(preview.coreMicros)}</strong> from the Star core
             </p>
             <p>
-              Free Planets mine nothing in Season 2. Fused Planets leave your free list for good.
+              Free Planets mine at half rate in Season 2. Fused Planets leave your free list for good.
             </p>
           </div>
           <div>

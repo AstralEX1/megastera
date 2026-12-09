@@ -103,7 +103,7 @@ describe('Galaxy page', () => {
     expect(within(forge).getByText(/from the Star core/)).toHaveTextContent(
       /\/day from the Star core/,
     );
-    expect(within(forge).getByText(/Free Planets mine nothing in Season 2/)).toBeInTheDocument();
+    expect(within(forge).getByText(/Free Planets mine at half rate in Season 2/)).toBeInTheDocument();
     expect(within(forge).getByRole('list', { name: 'Rarity composition' })).toHaveTextContent(
       /Common.*Uncommon.*Epic.*Legendary/,
     );

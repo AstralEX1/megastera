@@ -4,6 +4,7 @@ import { SEASON_ONE_SNAPSHOT_AT } from '../../shared/seasonOneSnapshot.js';
 import {
   type SeasonBonus,
   type SeasonTwoOrbit,
+  type SeasonTwoPlanet,
   type SeasonTwoStar,
   seasonBonus,
   seasonTwoStanding,
@@ -67,11 +68,18 @@ export type SeasonTwoWalletView = {
   accruedMicros: string;
   starCount: number;
   orbitingPlanets: number;
+  freePlanets: number;
   bonus: SeasonBonus;
   asOf: string;
 };
 
-type LoadedWallet = { stars: SeasonTwoStar[]; orbits: SeasonTwoOrbit[]; seasonOnePlanets: number };
+type LoadedWallet = {
+  stars: SeasonTwoStar[];
+  orbits: SeasonTwoOrbit[];
+  planets: SeasonTwoPlanet[];
+  seasonOnePlanets: number;
+};
+const emptyWallet = (): LoadedWallet => ({ stars: [], orbits: [], planets: [], seasonOnePlanets: 0 });
 
 async function loadWallets(prisma: PrismaClient, owners: readonly string[] | null) {
   const where = owners ? { ownerAddress: { in: owners.map((owner) => owner.toLowerCase()) } } : {};
@@ -97,10 +105,10 @@ async function loadWallets(prisma: PrismaClient, owners: readonly string[] | nul
     },
   });
   const wallets = new Map<string, LoadedWallet>();
-  for (const owner of owners ?? []) wallets.set(owner.toLowerCase(), { stars: [], orbits: [], seasonOnePlanets: 0 });
+  for (const owner of owners ?? []) wallets.set(owner.toLowerCase(), emptyWallet());
   for (const row of stars) {
     const owner = row.ownerAddress.toLowerCase();
-    const wallet = wallets.get(owner) ?? { stars: [], orbits: [], seasonOnePlanets: 0 };
+    const wallet = wallets.get(owner) ?? emptyWallet();
     wallet.stars.push({
       id: row.id,
       starClass: row.starClass as StarClass,
@@ -123,31 +131,50 @@ async function loadWallets(prisma: PrismaClient, owners: readonly string[] | nul
     }
     wallets.set(owner, wallet);
   }
-  const seasonOne = await prisma.backendPlanet.groupBy({
-    by: ['ownerAddress'],
-    where: {
-      ownerAddress: { in: [...wallets.keys()] },
-      status: 'READY',
-      generatedAt: { lte: SEASON_ONE_END },
+  // Every READY Planet: free ones mine at the rogue rate, and Season 1 ones earn the explorer bonus.
+  const planets = await prisma.backendPlanet.findMany({
+    where: { ...where, status: 'READY' },
+    select: {
+      id: true,
+      ownerAddress: true,
+      baseMineralsPerDay: true,
+      upgradeBonusBps: true,
+      generatedAt: true,
+      starFusion: { select: { star: { select: { fusedAt: true } } } },
     },
-    _count: { _all: true },
   });
-  for (const row of seasonOne) {
-    const wallet = wallets.get(row.ownerAddress.toLowerCase());
-    if (wallet) wallet.seasonOnePlanets = row._count._all;
+  for (const row of planets) {
+    const owner = row.ownerAddress.toLowerCase();
+    const wallet = wallets.get(owner) ?? emptyWallet();
+    wallet.planets.push({
+      id: row.id,
+      baseMineralsPerDay: row.baseMineralsPerDay,
+      upgradeBonusBps: row.upgradeBonusBps,
+      generatedAt: row.generatedAt,
+      fusedAt: row.starFusion?.star.fusedAt ?? null,
+    });
+    if (row.generatedAt <= SEASON_ONE_END) wallet.seasonOnePlanets += 1;
+    wallets.set(owner, wallet);
   }
   return wallets;
 }
 
 function toView(address: string, wallet: LoadedWallet, nftCount: number, at: Date): SeasonTwoWalletView {
   const bonus = seasonBonus({ address, seasonOnePlanets: wallet.seasonOnePlanets, nftCount });
-  const standing = seasonTwoStanding({ stars: wallet.stars, orbits: wallet.orbits, bonusBps: bonus.totalBps, at });
+  const standing = seasonTwoStanding({
+    stars: wallet.stars,
+    orbits: wallet.orbits,
+    planets: wallet.planets,
+    bonusBps: bonus.totalBps,
+    at,
+  });
   return {
     address,
     ratePerDayMicros: standing.ratePerDayMicros.toString(),
     accruedMicros: standing.accruedMicros.toString(),
     starCount: standing.starCount,
     orbitingPlanets: standing.orbitingPlanets,
+    freePlanets: standing.freePlanets,
     bonus,
     asOf: at.toISOString(),
   };
@@ -164,7 +191,7 @@ export async function getSeasonTwoWallet(
   return toView(owner, wallets.get(owner) as LoadedWallet, nfts.get(owner) ?? 0, at);
 }
 
-/** Every Star owner, ranked by Season 2 minerals mined. */
+/** Every Planet or Star owner, ranked by Season 2 minerals mined. */
 export async function getSeasonTwoLeaderboard(
   prisma: PrismaClient,
   countNfts: NftCounter,

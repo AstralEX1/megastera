@@ -77,6 +77,7 @@ export type SeasonTwoWallet = {
   accruedMicros: string;
   starCount: number;
   orbitingPlanets: number;
+  freePlanets: number;
   bonus: {
     seasonOneRank: number | null;
     achievementStars: number;
