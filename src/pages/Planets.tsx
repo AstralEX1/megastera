@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { GuestCollection } from '@/components/planets/GuestCollection';
 import { useAccount } from 'wagmi';
 import { Button } from '@/components/common/Button';
 import { FadeArc } from '@/components/common/FadeArc';
@@ -34,7 +35,7 @@ import type { TicketStatus } from '@/lib/ticketStatus';
 import { deriveTicketStatus } from '@/lib/ticketStatus';
 
 type PlanetsProps = {
-  onNavigate: (key: 'play' | 'planets' | 'tickets' | 'history' | 'lab') => void;
+  onNavigate: (key: 'play' | 'planets' | 'tickets' | 'history' | 'lab' | 'galaxy') => void;
   onViewPlanet: (planetId: string) => void;
   routePlanetId?: string;
 };
@@ -791,19 +792,7 @@ export function Planets({ onNavigate, onViewPlanet, routePlanetId }: PlanetsProp
     mining.isFetching ||
     selectedRound.isFetching;
 
-  if (!address) {
-    return (
-      <EmptyState
-        title="Connect your wallet"
-        description="Your Megastera ticket and Planet inventory will appear here."
-        action={
-          <Button variant="primary" onClick={() => onNavigate('play')}>
-            Explore
-          </Button>
-        }
-      />
-    );
-  }
+  if (!address) return <GuestCollection onNavigate={onNavigate} />;
   if (planets.isLoading && !planets.data) {
     return (
       <section

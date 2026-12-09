@@ -20,6 +20,7 @@ import {
   validateStarSystem,
   zoneBonusBps,
 } from '../../shared/stars';
+import showcasePlanets from '@/data/showcasePlanets.json';
 import type { BackendPlanet } from './backendApi';
 import type { ServerStar } from './starApi';
 
@@ -213,58 +214,9 @@ export function orbitPhase(planetId: string) {
   return Number.parseInt(keccak256(stringToHex(planetId)).slice(2, 10), 16) / 0x100000000;
 }
 
-const DEMO_SPECS: readonly [string, string, string, number][] = [
-  ['Vela Prime', 'Gaia', 'Epic', 40],
-  ['Oris', 'Oceanic', 'Uncommon', 28],
-  ['Kharon', 'Gas Giant', 'Legendary', 90],
-  ['Ember', 'Volcanic', 'Uncommon', 26],
-  ['Duna', 'Desert', 'Common', 18],
-  ['Thalassa', 'Oceanic', 'Epic', 44],
-  ['Lysa', 'Gaia', 'Uncommon', 30],
-  ['Brontes', 'Gas Giant', 'Common', 22],
-  ['Pyra', 'Volcanic', 'Common', 16],
-  ['Nyx', 'Void', 'Epic', 48],
-  ['Mira', 'Rocky', 'Common', 14],
-  ['Selk', 'Toxic', 'Uncommon', 24],
-  ['Aster', 'Nebula', 'Common', 20],
-  ['Corva', 'Triplex', 'Uncommon', 27],
-  ['Tesk', 'Rocky', 'Uncommon', 25],
-];
-
-/** Fixed fake Planets so /galaxy is viewable without a wallet. */
-export const DEMO_PLANETS: readonly StarPlanet[] = DEMO_SPECS.map(
-  ([name, planetType, rarity, base], index) => {
-    const seed = keccak256(stringToHex(`megastera-demo-planet-${index}`));
-    const planet: BackendPlanet = {
-      planetId: `demo-${index + 1}`,
-      chainId: 0,
-      ticketId: String(index + 1),
-      ownerAddress: '0x0000000000000000000000000000000000000000',
-      name,
-      seed,
-      traitsHash: seed,
-      generatorVersion: 3,
-      planetType,
-      terrain: 'simplex',
-      rarity,
-      satelliteCount: 0,
-      hasRing: false,
-      baseMineralsPerDay: String(base),
-      generatedAt: '2026-01-01T00:00:00.000Z',
-      status: 'READY',
-      gifHash: null,
-      gifUrl: '',
-      ticket: {
-        ticketId: String(index + 1),
-        drawingId: '1',
-        normals: [1, 2, 3, 4, 5].map((n) => ((n * 7 + index * 11) % 69) + 1),
-        bonusBall: (index % 25) + 1,
-        originTxHash: seed,
-        logIndex: String(index),
-      },
-    };
-    return toStarPlanet(planet, true);
-  },
+/** Real Season 1 Planets (a curated snapshot), so /galaxy is playable without a wallet. */
+export const DEMO_PLANETS: readonly StarPlanet[] = (showcasePlanets as BackendPlanet[]).map((planet) =>
+  toStarPlanet(planet, true),
 );
 
 export function demoStarState(): StarState {

@@ -1,14 +1,11 @@
 import {
   createPlanetScene,
-  derivePlanetPreviewForType,
   GENERATOR_CONFIG,
-  isPlanetType,
   renderPlanetSceneFrame,
 } from '@megaplanets/planet-generator';
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef } from 'react';
 import { createBackendPlanetPreview } from '@/components/planets/BackendPlanetPreview';
-import { PLANET_CONFIG } from '@/config/planetConfig';
 import type { StarPlanet } from '@/lib/starSystems';
 import { planetSpin, SPIN_SPEED } from '../../../shared/stars';
 
@@ -27,19 +24,7 @@ export function PlanetSprite({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduceMotion = useReducedMotion();
-  const descriptor = useMemo(() => {
-    if (!planet.demo) return createBackendPlanetPreview(planet.planet).visual;
-    const { ticket } = planet.planet;
-    const input = {
-      ticketId: BigInt(ticket.ticketId),
-      drawingId: BigInt(ticket.drawingId),
-      normals: ticket.normals,
-      bonusBall: ticket.bonusBall,
-      originTxHash: ticket.originTxHash,
-    };
-    const type = isPlanetType(planet.planetType) ? planet.planetType : 'rocky';
-    return derivePlanetPreviewForType(input, PLANET_CONFIG, type).visual;
-  }, [planet]);
+  const descriptor = useMemo(() => createBackendPlanetPreview(planet.planet).visual, [planet]);
   const speed = SPIN_SPEED[planetSpin(planet.seed)];
 
   useEffect(() => {

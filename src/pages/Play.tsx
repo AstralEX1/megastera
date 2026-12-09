@@ -8,6 +8,7 @@ import {
   RevealCompleteScreen,
 } from '@/components/explore/ExpeditionSuccessScreens';
 import { BulkProgress } from '@/components/lottery/BulkProgress';
+import { PlanetSprite } from '@/components/stars/PlanetSprite';
 import {
   BATCH_PURCHASE_FACILITATOR_ADDRESS,
   EXPLORER_TX_URL,
@@ -17,6 +18,7 @@ import { useBulkPurchase } from '@/hooks/useBulkPurchase';
 import { useBuyTickets } from '@/hooks/useBuyTickets';
 import { useJackpotState } from '@/hooks/useJackpotState';
 import { type BackendPlanet, requestBackendPlanetGeneration } from '@/lib/backendApi';
+import { exploreDemoPlanets, saveDemoExplored } from '@/lib/demoExpedition';
 import { clampExpeditionQuantity } from '@/lib/expeditionFlow';
 import type { PurchasedTicket } from '@/lib/purchaseReceipt';
 import {
@@ -26,6 +28,7 @@ import {
   syncConfiguredTickets,
   totalCost,
 } from '@/lib/tickets';
+import { toStarPlanet } from '@/lib/starSystems';
 
 const GENERATION_RETRY_DELAYS_MS = [0, 1_000, 2_000, 4_000, 8_000, 16_000] as const;
 
@@ -48,6 +51,8 @@ export function Play() {
   const [flowActive, setFlowActive] = useState(false);
   const [generatedPlanets, setGeneratedPlanets] = useState<BackendPlanet[]>([]);
   const [generationError, setGenerationError] = useState<Error | null>(null);
+  /** Guest demo: Planets generated in the browser, nothing bought. */
+  const [demoPlanets, setDemoPlanets] = useState<BackendPlanet[] | null>(null);
   const generatedKeys = useRef(new Set<string>());
   const generationInFlight = useRef(new Set<string>());
   const generationRunId = useRef(0);
@@ -146,7 +151,14 @@ export function Play() {
     else if (bounds) void direct.buy({ customTickets: configuredTickets, count, bounds });
   };
 
+  const launchDemo = () => {
+    const planets = exploreDemoPlanets(configuredTickets, drawingId ?? 0n);
+    saveDemoExplored(planets);
+    setDemoPlanets(planets);
+  };
+
   const exploreAgain = useCallback(() => {
+    setDemoPlanets(null);
     generationRunId.current += 1;
     direct.reset();
     bulk.reset();
@@ -180,8 +192,24 @@ export function Play() {
       onRetryJackpot={refetchJackpot}
       bounds={bounds}
       tickets={configuredTickets}
-      disabled={purchaseFailed ? false : flowActive ? true : checkoutDisabled}
-      exploreLabel={purchaseFailed ? 'Try again' : flowActive ? 'Transaction…' : undefined}
+      disabled={
+        !isConnected
+          ? !ticketsReady
+          : purchaseFailed
+            ? false
+            : flowActive
+              ? true
+              : checkoutDisabled
+      }
+      exploreLabel={
+        !isConnected && jackpotStatus === 'ready'
+          ? `Free demo · explore ${configuredTickets.length}`
+          : purchaseFailed
+            ? 'Try again'
+            : flowActive
+              ? 'Transaction…'
+              : undefined
+      }
       purchaseError={purchaseFailed ? purchase.error : null}
       approvalSpender={approvalSpender}
       approvalAmount={approvalAmount}
@@ -194,9 +222,53 @@ export function Play() {
         );
       }}
       onTicketsChange={setConfiguredTickets}
-      onExplore={launch}
+      onExplore={isConnected ? launch : launchDemo}
     />
   );
+
+  if (demoPlanets) {
+    content = (
+      <RevealCompleteScreen
+        drawingId={drawingId}
+        onExploreAgain={exploreAgain}
+        onViewPlanets={() => window.location.assign('/my-planets')}
+        cards={
+          <>
+            <p className="mb-5 text-sm text-[var(--text-secondary)]">
+              Demo: these Planets come from your coordinates with the real generator, but no ticket
+              was bought. Connect a wallet to enter the Megapot draw and keep them.
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {demoPlanets.map((planet) => (
+                <article
+                  key={planet.planetId}
+                  className="overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-raised)] text-left shadow-[0_22px_60px_rgba(0,0,0,0.35)]"
+                >
+                  <PlanetSprite
+                    planet={toStarPlanet(planet, true)}
+                    animate
+                    className="aspect-square w-full"
+                  />
+                  <div className="space-y-1.5 border-t border-[var(--border)] p-4">
+                    <p className="telemetry text-[var(--success)]">
+                      {planet.planetType} · {planet.rarity}
+                    </p>
+                    <h2 className="font-hud text-xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                      {planet.name}
+                    </h2>
+                    <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+                      {planet.baseMineralsPerDay} minerals/day · {planet.ticket.normals.join(' · ')} ·{' '}
+                      {planet.ticket.bonusBall}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </>
+        }
+      />
+    );
+  }
 
   if (flowActive && ready) {
     content = (
