@@ -10,6 +10,7 @@ import { StarSystemView } from '@/components/stars/StarSystemView';
 import { useBackendPlanets } from '@/hooks/useBackendPlanets';
 import { useServerStars } from '@/hooks/useServerStars';
 import { useWalletMining } from '@/hooks/useWalletMining';
+import { loadDemoExplored } from '@/lib/demoExpedition';
 import {
   DEMO_PLANETS,
   demoStarState,
@@ -23,7 +24,8 @@ import {
 } from '@/lib/starSystems';
 
 const EMPTY_STATE: StarState = { stars: [], placements: [] };
-const DEMO_OWNER = 'demo';
+// v2: the demo moved from made-up Planets to real Season 1 ones, so old saved systems are dropped.
+const DEMO_OWNER = 'demo-v2';
 
 /** Demo mode only (no wallet): star state kept in this browser. A real wallet never uses it. */
 function useDemoStarState() {
@@ -99,7 +101,12 @@ export function GalaxyPage() {
       ),
     [planetsQuery.data],
   );
-  const planets = demo ? DEMO_PLANETS : walletPlanets;
+  // Guests play with real Season 1 Planets plus any they explored in the Play demo.
+  const guestPlanets = useMemo(
+    () => [...DEMO_PLANETS, ...loadDemoExplored().map((planet) => toStarPlanet(planet, true))],
+    [],
+  );
+  const planets = demo ? guestPlanets : walletPlanets;
   const [demoState, update] = useDemoStarState();
   const server = useServerStars(address);
   const serverStars = !demo && server.map ? (server.stars ?? []) : undefined;
@@ -211,10 +218,10 @@ export function GalaxyPage() {
       {demo && (
         <p
           className="rounded-full border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--text-secondary)]"
-          title="Connect a wallet to forge Stars from your own planets"
+          title="Real Season 1 Planets and your demo finds; changes stay in this browser"
         >
           <strong className="font-semibold text-[var(--text-primary)]">Demo</strong>
-          <span className="hidden xl:inline"> · connect a wallet to forge your own</span>
+          <span className="hidden xl:inline"> · real Season 1 Planets, saved in this browser</span>
         </p>
       )}
       {fullscreen.supported && (

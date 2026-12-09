@@ -74,8 +74,8 @@ describe('Galaxy page', () => {
     const system = screen.getByRole('region', { name: 'Star system' });
     const before = within(system).getByRole('heading', { name: /in orbit/ }).textContent;
 
-    fireEvent.click(within(system).getByRole('button', { name: /Thalassa/ }));
-    expect(within(system).getByText(/Placing/).parentElement).toHaveTextContent('Placing Thalassa');
+    fireEvent.click(within(system).getByRole('button', { name: /Kahiri/ }));
+    expect(within(system).getByText(/Placing/).parentElement).toHaveTextContent('Placing Kahiri');
     const orbit = within(system)
       .getAllByRole('button', { name: /^Orbit \d/ })
       .find((button) => !button.hasAttribute('disabled'));
@@ -84,7 +84,7 @@ describe('Galaxy page', () => {
     fireEvent.click(orbit as HTMLElement);
 
     expect(within(system).getByRole('heading', { name: /in orbit/ }).textContent).not.toBe(before);
-    expect(within(system).getByRole('button', { name: 'Recall Thalassa' })).toBeInTheDocument();
+    expect(within(system).getByRole('button', { name: 'Recall Kahiri' })).toBeInTheDocument();
   });
 
   it('forges a star from five picked planets and adds it to the galaxy', () => {
@@ -196,13 +196,13 @@ describe('Galaxy page', () => {
   });
 
   it('keeps upgraded planets out of the forge: the server refuses to fuse them', () => {
-    const thalassa = DEMO_PLANETS.find((planet) => planet.name === 'Thalassa');
-    mocks.mining = [{ planetId: thalassa?.id ?? '', upgradeLevel: 1 }];
+    const kahiri = DEMO_PLANETS.find((planet) => planet.name === 'Kahiri');
+    mocks.mining = [{ planetId: kahiri?.id ?? '', upgradeLevel: 1 }];
     render(<GalaxyPage />);
     const system = screen.getByRole('region', { name: 'Star system' });
-    expect(within(system).getByRole('button', { name: /^Thalassa,/ })).toBeEnabled();
+    expect(within(system).getByRole('button', { name: /^Kahiri,/ })).toBeEnabled();
     fireEvent.click(within(system).getByRole('tab', { name: 'Forge' }));
-    expect(within(system).getByRole('button', { name: /^Thalassa,/ })).toBeDisabled();
+    expect(within(system).getByRole('button', { name: /^Kahiri,/ })).toBeDisabled();
   });
 
   it('asks before Fuse all and says how many planets it uses up', () => {
