@@ -42,7 +42,7 @@ export default {
       },
       fontFamily: {
         sans: [
-          'Bitram',
+          'Tektur',
           'ui-monospace',
           'SFMono-Regular',
           'Menlo',
@@ -51,9 +51,9 @@ export default {
           'Liberation Mono',
           'monospace',
         ],
-        pixel: ['Bitram', 'ui-monospace', 'monospace'],
+        pixel: ['Tektur', 'ui-monospace', 'monospace'],
         mono: [
-          'Bitram',
+          'Tektur',
           'ui-monospace',
           'SFMono-Regular',
           'Menlo',
