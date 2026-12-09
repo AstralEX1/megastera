@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { SEASON_ONE_SNAPSHOT } from './seasonOneSnapshot';
 import {
+  ROGUE_OUTPUT_BPS,
+  rogueAccruedMicros,
+  SEASON_TWO_STARTS_AT,
   type SeasonTwoOrbit,
+  type SeasonTwoPlanet,
   type SeasonTwoStar,
   seasonBonus,
   seasonTwoStanding,
   systemAccruedMicros,
   systemRateAt,
 } from './seasonTwo';
-import { HOHMANN_TRANSFER_MS } from './stars';
+import { CORE_OUTPUT_BPS, HOHMANN_TRANSFER_MS, LUMINOSITY_BPS, zoneBonusBps } from './stars';
+
+const ZONE_FAR_PENALTY = zoneBonusBps('volcanic', 'frozen');
 
 const DAY = 86_400_000;
 const t0 = new Date('2026-12-10T00:00:00.000Z');
@@ -87,5 +93,44 @@ describe('Season 2 production', () => {
     expect(standing.ratePerDayMicros).toBe(110_000_000n);
     expect(standing.accruedMicros).toBe(110_000_000n);
     expect(standing.starCount).toBe(1);
+  });
+});
+
+describe('free (rogue) Planets', () => {
+  const planet = (overrides: Partial<SeasonTwoPlanet> = {}): SeasonTwoPlanet => ({
+    id: 'p1',
+    baseMineralsPerDay: 10n,
+    generatedAt: new Date('2026-08-01T00:00:00.000Z'),
+    fusedAt: null,
+    ...overrides,
+  });
+
+  it('mine half the base output from the season start, not before', () => {
+    expect(ROGUE_OUTPUT_BPS).toBe(5_000);
+    const start = new Date(SEASON_TWO_STARTS_AT).getTime();
+    expect(rogueAccruedMicros(planet(), [], new Date(start - DAY))).toBe(0n);
+    expect(rogueAccruedMicros(planet(), [], new Date(start + 2 * DAY))).toBe(10_000_000n);
+  });
+
+  it('stop at fusion and while on an orbit, including the transfer', () => {
+    // t0 is one day after the season start.
+    expect(rogueAccruedMicros(planet({ fusedAt: t0 }), [], at(5 * DAY))).toBe(5_000_000n);
+    const orbits = [orbit({ assignedAt: at(DAY), removedAt: at(2 * DAY) })];
+    expect(rogueAccruedMicros(planet(), orbits, at(3 * DAY))).toBe(15_000_000n);
+  });
+
+  it('show in the standing rate only while free', () => {
+    const free = seasonTwoStanding({ stars: [], orbits: [], planets: [planet()], bonusBps: 0, at: t0 });
+    expect(free).toMatchObject({ ratePerDayMicros: 5_000_000n, freePlanets: 1 });
+    const placed = seasonTwoStanding({ stars: [star], orbits: [orbit()], planets: [planet()], bonusBps: 0, at: at(1) });
+    expect(placed).toMatchObject({ ratePerDayMicros: 100_000_000n, freePlanets: 0 });
+  });
+});
+
+describe('Season 2 incentive order', () => {
+  it('pays even a badly placed orbit more than a Common core, and any core more than a free Planet', () => {
+    const worstOrbitBps = 10_000 + Math.min(...Object.values(LUMINOSITY_BPS)) + ZONE_FAR_PENALTY;
+    expect(worstOrbitBps).toBeGreaterThan(CORE_OUTPUT_BPS.Common);
+    expect(Math.min(...Object.values(CORE_OUTPUT_BPS))).toBeGreaterThan(ROGUE_OUTPUT_BPS);
   });
 });

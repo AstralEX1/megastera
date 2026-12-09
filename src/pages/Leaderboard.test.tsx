@@ -191,6 +191,7 @@ describe('Season 1 leaderboard results', () => {
         ratePerDayMicros: '50000000',
         starCount: 1,
         orbitingPlanets: 0,
+        freePlanets: 0,
         bonus: { seasonOneRank: 2, achievementStars: 9, nftCount: 0, parts: [], totalBps: 1900 },
         asOf: '2026-12-11T00:00:00.000Z',
       },

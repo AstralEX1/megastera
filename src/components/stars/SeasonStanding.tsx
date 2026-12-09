@@ -56,7 +56,7 @@ export function SeasonStanding({
         </summary>
         <div className={`absolute ${side} z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] max-sm:static max-sm:w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-raised)] p-3 shadow-[0_18px_50px_rgba(0,0,0,0.5)]`}>
           <p className="mb-2 text-xs text-[var(--text-primary)]">
-            Stars and orbiting Planets mine Season 2 minerals. Past merits boost them:
+            Stars and orbiting Planets mine Season 2 minerals; free Planets mine at half rate. Past merits boost them:
           </p>
           <SeasonBonusRules />
         </div>
@@ -88,7 +88,8 @@ export function SeasonStanding({
       <div className={`absolute ${side} z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] max-sm:static max-sm:w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-raised)] p-3 shadow-[0_18px_50px_rgba(0,0,0,0.5)]`}>
         <p className="mb-2 text-xs text-[var(--text-primary)]">
           Season 2 minerals from {standing.starCount} Star{standing.starCount === 1 ? '' : 's'} and{' '}
-          {standing.orbitingPlanets} orbiting Planet{standing.orbitingPlanets === 1 ? '' : 's'}.
+          {standing.orbitingPlanets} orbiting Planet{standing.orbitingPlanets === 1 ? '' : 's'}, plus{' '}
+          {standing.freePlanets} free Planet{standing.freePlanets === 1 ? '' : 's'} at half rate.
         </p>
         {bonus.parts.length > 0 ? (
           <ul className="mb-3 space-y-1 text-xs">

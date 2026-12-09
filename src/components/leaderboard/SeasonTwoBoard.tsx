@@ -23,7 +23,7 @@ export function SeasonTwoBoard({ address }: { address: Address | undefined }) {
             Season 2 · Stars
           </h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Minerals mined by Stars and the Planets on their orbits. Season 1 players and NFT holders mine more.
+            Minerals mined by Stars and the Planets on their orbits; free Planets mine at half rate. No end date. Season 1 players and NFT holders mine more.
           </p>
         </div>
         <SeasonStanding address={address} align="right" />
@@ -39,7 +39,7 @@ export function SeasonTwoBoard({ address }: { address: Address | undefined }) {
         <p className="text-sm text-[var(--text-secondary)]">Loading…</p>
       ) : rows.length === 0 ? (
         <div className="space-y-2 rounded-xl border border-[var(--border)] p-4">
-          <p className="text-sm text-[var(--text-primary)]">No Stars yet. Fuse five Planets on the Galaxy page to enter.</p>
+          <p className="text-sm text-[var(--text-primary)]">No miners yet. Any Planet mines; fuse five on the Galaxy page for a Star.</p>
           <SeasonBonusRules />
         </div>
       ) : (

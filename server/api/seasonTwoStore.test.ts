@@ -12,6 +12,7 @@ import { createStarRoutes } from './starRoutes.js';
 
 const CHAMPION = SEASON_ONE_SNAPSHOT[0][0];
 const NEWCOMER = '0x1111111111111111111111111111111111111111';
+const ROGUE = '0x2222222222222222222222222222222222222222';
 const FUSED = new Date('2026-12-10T00:00:00.000Z');
 const NOW = new Date('2026-12-11T00:00:00.000Z');
 
@@ -27,6 +28,22 @@ function starRow(owner: string, core: bigint) {
   };
 }
 
+const planetRow = (owner: string, index: number, generatedAt: Date, fusedAt: Date | null) => ({
+  id: `${owner}-${index}`,
+  ownerAddress: owner,
+  baseMineralsPerDay: 20n,
+  upgradeBonusBps: 0,
+  generatedAt,
+  starFusion: fusedAt ? { star: { fusedAt } } : null,
+});
+// The champion fused four Season 1 Planets before Season 2 opened; ROGUE only holds one free Planet.
+const planetRows = [
+  ...[0, 1, 2, 3].map((index) =>
+    planetRow(CHAMPION, index, new Date('2026-08-01T00:00:00.000Z'), new Date('2026-12-01T00:00:00.000Z')),
+  ),
+  planetRow(ROGUE, 0, new Date('2026-12-10T00:00:00.000Z'), null),
+];
+
 function fakePrisma() {
   const rows = [starRow(NEWCOMER, 100_000_000n), starRow(CHAMPION, 50_000_000n)];
   return {
@@ -36,7 +53,9 @@ function fakePrisma() {
       ),
     },
     backendPlanet: {
-      groupBy: vi.fn(async () => [{ ownerAddress: CHAMPION, _count: { _all: 4 } }]),
+      findMany: vi.fn(async ({ where }: { where: { ownerAddress?: { in: string[] } } }) =>
+        planetRows.filter((row) => !where.ownerAddress || where.ownerAddress.in.includes(row.ownerAddress)),
+      ),
     },
   } as never;
 }
@@ -53,12 +72,18 @@ describe('Season 2 store', () => {
     const withNft = async (owners: readonly string[]) =>
       new Map(owners.map((owner) => [owner.toLowerCase(), owner.toLowerCase() === CHAMPION ? 1 : 0]));
     const rows = await getSeasonTwoLeaderboard(fakePrisma(), withNft, NOW);
-    expect(rows.map((row) => row.address)).toEqual([NEWCOMER, CHAMPION]);
+    expect(rows.map((row) => row.address)).toEqual([NEWCOMER, CHAMPION, ROGUE]);
     const champion = rows[1];
     // rank 1 + achievement stars + explorer + one NFT
     const expectedBps = 1_000 + SEASON_ONE_SNAPSHOT[0][2] * 100 + 200 + 500;
     expect(champion?.bonus.totalBps).toBe(expectedBps);
     expect(champion?.accruedMicros).toBe(((50_000_000n * BigInt(10_000 + expectedBps)) / 10_000n).toString());
+  });
+
+  it('ranks a wallet with only a free Planet at half its base output', async () => {
+    const view = await getSeasonTwoWallet(fakePrisma(), noNfts, getAddress(ROGUE), NOW);
+    // 20/day at 50% for the one day since the Planet was generated.
+    expect(view).toMatchObject({ accruedMicros: '10000000', ratePerDayMicros: '10000000', freePlanets: 1, starCount: 0 });
   });
 });
 
