@@ -355,14 +355,9 @@ export function StarSystemView({
                     color: ZONE_COLOR[zone],
                     transform: `translate(-50%, -50%) ${UPRIGHT}`,
                   }}
-                  title={`Orbit ${orbitIndex + 1}: ${zone}${totalBps !== null ? `, total bonus ${formatBps(totalBps)}` : ''}`}
+                  title={`Orbit ${orbitIndex + 1}: ${zone}, ${occupied}/${PLANETS_PER_ORBIT} planets${totalBps !== null ? `, total bonus ${formatBps(totalBps)}` : ''}`}
                 >
                   <ZoneIcon zone={zone} className="h-3 w-3" />
-                  <OccupancyDots
-                    used={occupied}
-                    total={PLANETS_PER_ORBIT}
-                    color={ZONE_COLOR[zone]}
-                  />
                   {totalBps !== null && (
                     <span className="hidden sm:inline">{formatBps(totalBps)}</span>
                   )}
